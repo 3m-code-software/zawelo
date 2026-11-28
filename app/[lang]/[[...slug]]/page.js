@@ -22,6 +22,7 @@ export default async function Page({ params }) {
   return (
     <div
       className={key === "" ? "zw-home" : "zw-page"}
+      data-page={key || "home"}
       dangerouslySetInnerHTML={{ __html: data.markup }}
     />
   );

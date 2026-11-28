@@ -7,6 +7,7 @@ import "../styles/12cf66eeff34d1d0.css";
 import "../styles/3099b6746a231c0d.css";
 import "../styles/fd2e83cb79df3617.css";
 import "../styles/d325c72a30b5068c.css";
+import "../styles/zz-zawelo.css";
 
 export const viewport = {
   width: "device-width",
@@ -80,6 +81,7 @@ export default async function RootLayout({ children, params }) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         {children}
+        <Script src="/dynamic.js" strategy="beforeInteractive" />
         <Script src="/contact.js" strategy="beforeInteractive" />
         <Script src="/site.js" strategy="afterInteractive" />
       </body>

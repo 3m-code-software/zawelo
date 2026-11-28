@@ -1,6 +1,9 @@
 /* Zawelo homepage interactions. Vanilla JS so the static markup stays a pixel-perfect copy. */
 (() => {
   const root = document.documentElement;
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;",
+  })[c]);
 
   /* Loader + scroll reveal */
   const finishLoader = () => {
@@ -18,23 +21,39 @@
   else window.addEventListener("load", finishLoader, { once: true });
   window.setTimeout(finishLoader, 1600);
 
-  const revealables = [...document.querySelectorAll(".rv")];
-  if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("in");
-            io.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.06 }
+  /* Scroll reveal — same observer options and fallback as the reference. */
+  const reveal = (el) => el.classList.add("in");
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let io = null;
+  if (!reduced && "IntersectionObserver" in window) {
+    io = new IntersectionObserver(
+      (entries) => entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          reveal(entry.target);
+          io.unobserve(entry.target);
+        }
+      }),
+      { rootMargin: "0px 0px -6% 0px", threshold: 0.08 }
     );
-    revealables.forEach((el) => io.observe(el));
-  } else {
-    revealables.forEach((el) => el.classList.add("in"));
   }
+  const observeReveals = () => {
+    document.querySelectorAll(".rv:not(.in)").forEach((el) => {
+      if (io) io.observe(el); else reveal(el);
+    });
+  };
+  observeReveals();
+  if (io && "MutationObserver" in window) {
+    let pending = null;
+    new MutationObserver(() => {
+      window.clearTimeout(pending);
+      pending = window.setTimeout(observeReveals, 60);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  window.setTimeout(() => {
+    document.querySelectorAll(".rv:not(.in)").forEach((el) => {
+      if (el.getBoundingClientRect().top < window.innerHeight) reveal(el);
+    });
+  }, 1800);
 
   /* Mobile drawer */
   const burger = document.querySelector(".burger");
@@ -161,15 +180,332 @@
     });
   });
 
-  /* Cairo clock */
+  /* Cairo clock — the reference formats it with the active page locale. */
   const clocks = [...document.querySelectorAll(".clock")];
   if (clocks.length) {
-    const fmt = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
-      timeZone: "Africa/Cairo", weekday: "long", hour: "2-digit", minute: "2-digit", hour12: true,
+    const lang = root.lang || "ar";
+    const fmt = new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : lang, {
+      timeZone: "Africa/Cairo", weekday: "short", hour: "2-digit", minute: "2-digit",
+      hour12: lang === "ar" || lang === "en",
     });
     const tick = () => clocks.forEach((el) => { el.textContent = fmt.format(new Date()); });
     tick();
     window.setInterval(tick, 30000);
+  }
+
+  /* Booking summary — the reference fills the date line after hydration. */
+  const summary = document.querySelector(".bf-sum-list li:first-child span");
+  const dateInputs = [...document.querySelectorAll('input[type="date"]')];
+  const dynamic = window.ZAWELO_DYNAMIC || {};
+  if (summary && dateInputs.length >= 2 && dynamic.nights) {
+    const lang = root.lang || "ar";
+    const tag = lang === "ar" ? "ar-EG-u-nu-latn" : lang;
+    const shortDate = new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", timeZone: "UTC" });
+    const longDate = new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+    const labels = dynamic.nights[lang] || dynamic.nights.en;
+    const updateSummary = () => {
+      if (!dateInputs[0].value || !dateInputs[1].value) return;
+      const from = new Date(dateInputs[0].value + "T00:00:00Z");
+      const to = new Date(dateInputs[1].value + "T00:00:00Z");
+      const nights = Math.max(0, Math.round((to - from) / 86400000));
+      const label = labels[String(nights)] || `${nights} ${labels.word}`;
+      summary.innerHTML = shortDate.format(from) + " → " + longDate.format(to) + "<small>" + label + "</small>";
+    };
+    updateSummary();
+    dateInputs.forEach((input) => input.addEventListener("change", updateSummary));
+  }
+
+  /* Room booking card — the reference adds the price breakdown once a valid
+     date range is present. */
+  const card = [...document.querySelectorAll(".book-card")]
+    .find((el) => el.querySelector('input[type="date"]'));
+  const bookBtn = card?.querySelector(".btn");
+  const nightPrice = card?.querySelector(".price b");
+  if (card && bookBtn && nightPrice && dateInputs.length >= 2 && dynamic.booking) {
+    const lang = root.lang || "ar";
+    const labels = dynamic.nights?.[lang] || dynamic.nights?.en || {};
+    const booking = dynamic.booking[lang] || dynamic.booking.en;
+    const money = (value) => {
+      const amount = String(value);
+      switch (booking.money) {
+        case "ar": return "\u2066$" + amount + "\u2069";
+        case "fr": return amount + "\u00a0$US";
+        case "de": case "ru": return amount + "\u00a0$";
+        case "es": return amount + "\u00a0US$";
+        case "it": return amount + "\u00a0USD";
+        case "zh": return "US$" + amount;
+        default: return "$" + amount;
+      }
+    };
+    const baseBookText = bookBtn.textContent.trim();
+    const updateCard = () => {
+      if (!dateInputs[0].value || !dateInputs[1].value) return;
+      const nights = Math.max(0, Math.round(
+        (new Date(dateInputs[1].value + "T00:00:00Z") - new Date(dateInputs[0].value + "T00:00:00Z")) / 86400000
+      ));
+      const label = labels[String(nights)] || `${nights} ${labels.word}`;
+      const rate = Number((nightPrice.textContent.match(/\d+/) || [0])[0]);
+      const total = money(rate * nights);
+      const oldCalc = card.querySelector(".calc");
+      if (oldCalc) oldCalc.parentElement.remove();
+      bookBtn.insertAdjacentHTML("beforebegin",
+        '<div class=""><div class="calc" aria-live="polite"><div>' +
+        '<button type="button" class="calc-toggle" aria-expanded="false">' +
+        escapeHtml(label + " × " + money(rate)) +
+        '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>' +
+        '</button><span>' + escapeHtml(total) + '</span></div>' +
+        '<div class="calc-total"><span>' + escapeHtml(booking.total) + '</span><b>' + escapeHtml(total) + '</b></div>' +
+        '</div><p class="pay-note"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"></path><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg> ' +
+        escapeHtml(booking.note) + '</p></div>');
+      card.querySelector(".calc-toggle")?.addEventListener("click", (event) => {
+        const toggle = event.currentTarget;
+        toggle.setAttribute("aria-expanded", toggle.getAttribute("aria-expanded") === "true" ? "false" : "true");
+      });
+      bookBtn.textContent = baseBookText + " · " + total;
+      bookBtn.setAttribute("aria-disabled", "false");
+      bookBtn.removeAttribute("tabindex");
+    };
+    updateCard();
+    dateInputs.forEach((input) => input.addEventListener("change", updateCard));
+  }
+
+  /* Login dial-code picker — the reference hydrates 245 Intl.DisplayNames options. */
+  const ccSelect = document.querySelector(".acc-cc select");
+  const ccFace = document.querySelector(".acc-cc-face");
+  if (ccSelect && !ccSelect.options.length && dynamic.countries?.length && window.Intl?.DisplayNames) {
+    const lang = root.lang || "ar";
+    const display = new Intl.DisplayNames([lang], { type: "region" });
+    const flag = (code) => String.fromCodePoint(...[...code].map((ch) => 127397 + ch.charCodeAt(0)));
+    const options = dynamic.countries.map((item) => ({ ...item, name: display.of(item.c) || item.c }));
+    options.sort((a, b) => a.name.localeCompare(b.name, lang));
+    const fragment = document.createDocumentFragment();
+    options.forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.c;
+      option.textContent = `${flag(item.c)} ${item.name} +${item.d}`;
+      fragment.appendChild(option);
+    });
+    ccSelect.appendChild(fragment);
+    ccSelect.value = "US";
+    const syncFace = () => {
+      const chosen = options.find((item) => item.c === ccSelect.value);
+      if (ccFace && chosen) ccFace.textContent = `${flag(chosen.c)} +${chosen.d}`;
+    };
+    syncFace();
+    ccSelect.addEventListener("change", syncFace);
+  }
+
+  /* Room availability calendar — the reference hydrates the skeleton on mount. */
+  const calWrap = document.querySelector(".avail .cal");
+  if (calWrap && dynamic.calendar) {
+    const hint = document.querySelector(".avail-hint");
+    const roomForm = document.querySelector(".book-card form");
+    const inDate = roomForm?.querySelector('input[type="date"]');
+    const outDate = roomForm?.querySelectorAll('input[type="date"]')[1];
+    const lang = root.lang || "ar";
+    const tag = lang === "ar" ? "ar-EG-u-nu-latn" : lang;
+    const labels = dynamic.calendar[lang] || dynamic.calendar.en;
+    const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;",
+    })[c]);
+    const iso = (date) => date.toISOString().slice(0, 10);
+    const parse = (value) => new Date(value + "T00:00:00Z");
+    const monthStart = (date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+    const addMonths = (date, count) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + count, 1));
+    const addDays = (date, count) => new Date(date.getTime() + count * 86400000);
+    const weekday = new Intl.DateTimeFormat(tag, { weekday: "short", timeZone: "UTC" });
+    const weekdayLong = new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+    const monthTitle = new Intl.DateTimeFormat(tag, { month: "long", year: "numeric", timeZone: "UTC" });
+    const weekdays = Array.from({ length: 7 }, (_, i) => weekday.format(new Date(Date.UTC(2024, 0, 1 + i))));
+    const min = parse(inDate?.min || iso(new Date()));
+    const max = addDays(min, 60);
+    let start = inDate?.value || "";
+    let end = outDate?.value || "";
+    let view = monthStart(start ? parse(start) : min);
+    const chevron = (path) => '<svg class="ic flip" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"></path></svg>';
+
+    const render = () => {
+      const prevDisabled = view <= monthStart(min);
+      const nextDisabled = addMonths(view, 2) > max;
+      const months = [0, 1].map((offset) => {
+        const first = addMonths(view, offset);
+        const title = monthTitle.format(first);
+        const cells = Array((first.getUTCDay() + 6) % 7).fill('<span class="cal-empty"></span>');
+        for (let day = first; day.getUTCMonth() === first.getUTCMonth(); day = addDays(day, 1)) {
+          const key = iso(day);
+          const past = day < min || day > max;
+          const selected = key === start || key === end;
+          const inRange = !!start && !!end && key > start && key < end;
+          const classes = ["cal-day"];
+          if (past) classes.push("is-past");
+          if (selected) classes.push("is-sel");
+          if (key === start) classes.push("is-start");
+          if (key === end) classes.push("is-end");
+          if (inRange) classes.push("is-in");
+          const booked = false;
+          if (booked) classes.push("is-booked");
+          if (booked && !past) classes.push("is-off");
+          cells.push(
+            '<button type="button" class="' + classes.join(" ") + '"' +
+            (past || booked ? " disabled" : "") +
+            ' aria-pressed="' + (selected ? "true" : "false") + '"' +
+            ' aria-label="' + escape(weekdayLong.format(day)) + (booked ? " — " + escape(labels.booked) : "") + '">' +
+            day.getUTCDate() + "</button>"
+          );
+        }
+        return '<div class="cal-month"><div class="cal-title">' + escape(title) + "</div>" +
+          '<div class="cal-grid" role="grid" aria-label="' + escape(title) + '">' +
+          weekdays.map((name) => '<span class="cal-wd" aria-hidden="true">' + escape(name) + "</span>").join("") +
+          cells.join("") + "</div></div>";
+      });
+      calWrap.className = "cal cal-2";
+      calWrap.removeAttribute("aria-busy");
+      calWrap.innerHTML =
+        '<div class="cal-nav">' +
+        '<button type="button" class="cal-arrow"' + (prevDisabled ? " disabled" : "") +
+        ' aria-label="' + escape(labels.prev) + '">' + chevron("M15 5l-7 7 7 7") + "</button>" +
+        '<button type="button" class="cal-arrow"' + (nextDisabled ? " disabled" : "") +
+        ' aria-label="' + escape(labels.next) + '">' + chevron("M9 5l7 7-7 7") + "</button>" +
+        '</div><div class="cal-months">' + months.join("") + "</div>" +
+        '<div class="cal-legend" aria-hidden="true">' +
+        '<span><i class="lg-free"></i> ' + escape(labels.free) + "</span>" +
+        '<span><i class="lg-booked"></i> ' + escape(labels.booked) + "</span>" +
+        '<span><i class="lg-sel"></i> ' + escape(labels.selected) + "</span></div>";
+
+      calWrap.querySelectorAll(".cal-arrow").forEach((button, index) => {
+        button.addEventListener("click", () => {
+          if (button.disabled) return;
+          view = addMonths(view, index === 0 ? -1 : 1);
+          render();
+        });
+      });
+      calWrap.querySelectorAll(".cal-day:not([disabled])").forEach((button) => {
+        button.addEventListener("click", () => {
+          const months = [...calWrap.querySelectorAll(".cal-month")];
+          const monthEl = button.closest(".cal-month");
+          const first = addMonths(view, months.indexOf(monthEl));
+          const dayNumber = [...monthEl.querySelectorAll(".cal-day")].indexOf(button) + 1;
+          const key = iso(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), dayNumber)));
+          if (!start || end || key <= start) {
+            start = key;
+            end = "";
+          } else {
+            end = key;
+          }
+          if (inDate) inDate.value = start;
+          if (outDate) outDate.value = end;
+          const nights = roomForm?.querySelector(".fld-nights output");
+          if (nights && start && end) {
+            nights.textContent = String(Math.round((parse(end) - parse(start)) / 86400000));
+          }
+          render();
+        });
+      });
+      if (hint) hint.textContent = start && !end ? labels.pick : labels.hint;
+    };
+
+    render();
+    [inDate, outDate].forEach((input) => input?.addEventListener("change", () => {
+      start = inDate?.value || "";
+      end = outDate?.value || "";
+      if (start) view = monthStart(parse(start));
+      render();
+    }));
+  }
+
+  /* Trip date picker — the reference hydrates a one-month calendar in the
+     booking card (the room page uses the two-month range calendar above). */
+  const tripCal = document.querySelector(".book-card .cal[aria-busy='true']");
+  if (tripCal && dynamic.calendar) {
+    const lang = root.lang || "ar";
+    const tag = lang === "ar" ? "ar-EG-u-nu-latn" : lang;
+    const labels = dynamic.calendar[lang] || dynamic.calendar.en;
+    const iso = (date) => date.toISOString().slice(0, 10);
+    const parse = (value) => new Date(value + "T00:00:00Z");
+    const monthStart = (date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+    const addMonths = (date, count) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + count, 1));
+    const addDays = (date, count) => new Date(date.getTime() + count * 86400000);
+    const today = new Date();
+    const min = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1));
+    const max = addDays(min, 60);
+    let view = monthStart(min);
+    let picked = "";
+    const weekday = new Intl.DateTimeFormat(tag, { weekday: "short", timeZone: "UTC" });
+    const weekdayLong = new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+    const fullDate = new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    const monthTitle = new Intl.DateTimeFormat(tag, { month: "long", year: "numeric", timeZone: "UTC" });
+    const weekdays = Array.from({ length: 7 }, (_, i) => weekday.format(new Date(Date.UTC(2024, 0, 1 + i))));
+    const chevron = (path) => '<svg class="ic flip" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"></path></svg>';
+    const check = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
+    const form = tripCal.closest(".bc-form");
+    const btn = document.querySelector(".book-card .btn");
+    const baseBtnText = btn?.textContent.trim();
+
+    const syncPick = () => {
+      form?.querySelector(".bc-picked")?.remove();
+      if (picked) {
+        tripCal.insertAdjacentHTML(
+          "afterend",
+          '<p class="bc-picked">' + check + ' ' + escapeHtml(fullDate.format(parse(picked))) + '</p>'
+        );
+      }
+      if (btn) {
+        btn.textContent = picked ? (labels.continue || "Continue") : baseBtnText;
+        if (picked) btn.removeAttribute("disabled");
+        else btn.setAttribute("disabled", "");
+      }
+    };
+
+    const render = () => {
+      const first = view;
+      const title = monthTitle.format(first);
+      const cells = Array((first.getUTCDay() + 6) % 7).fill('<span class="cal-empty"></span>');
+      for (let day = first; day.getUTCMonth() === first.getUTCMonth(); day = addDays(day, 1)) {
+        const key = iso(day);
+        const past = day < min || day > max;
+        const selected = key === picked;
+        const classes = ["cal-day"];
+        if (past) classes.push("is-past");
+        if (selected) classes.push("is-sel", "is-start");
+        cells.push(
+          '<button type="button" class="' + classes.join(" ") + '"' + (past ? " disabled" : "") +
+          ' aria-pressed="' + (selected ? "true" : "false") + '"' +
+          ' aria-label="' + escapeHtml(weekdayLong.format(day)) + '">' + day.getUTCDate() + "</button>"
+        );
+      }
+      tripCal.className = "cal";
+      tripCal.removeAttribute("aria-busy");
+      tripCal.innerHTML =
+        '<div class="cal-nav">' +
+        '<button type="button" class="cal-arrow"' + (view <= monthStart(min) ? " disabled" : "") +
+        ' aria-label="' + escapeHtml(labels.prev) + '">' + chevron("M15 5l-7 7 7 7") + "</button>" +
+        '<button type="button" class="cal-arrow"' + (addMonths(view, 1) > max ? " disabled" : "") +
+        ' aria-label="' + escapeHtml(labels.next) + '">' + chevron("M9 5l7 7-7 7") + "</button>" +
+        '</div><div class="cal-months"><div class="cal-month"><div class="cal-title">' + escapeHtml(title) + "</div>" +
+        '<div class="cal-grid" role="grid" aria-label="' + escapeHtml(title) + '">' +
+        weekdays.map((name) => '<span class="cal-wd" aria-hidden="true">' + escapeHtml(name) + "</span>").join("") +
+        cells.join("") + "</div></div></div>";
+
+      tripCal.querySelectorAll(".cal-arrow").forEach((button, index) => {
+        button.addEventListener("click", () => {
+          if (button.disabled) return;
+          view = addMonths(view, index === 0 ? -1 : 1);
+          render();
+        });
+      });
+      tripCal.querySelectorAll(".cal-day:not([disabled])").forEach((button) => {
+        button.addEventListener("click", () => {
+          const monthEl = button.closest(".cal-month");
+          const dayNumber = [...monthEl.querySelectorAll(".cal-day")].indexOf(button) + 1;
+          picked = iso(new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth(), dayNumber)));
+          render();
+          syncPick();
+        });
+      });
+    };
+
+    render();
+    syncPick();
   }
 
   /* Support panel — closed by default, same behaviour as the reference widget */
@@ -227,17 +563,36 @@
     });
   }
 
-  /* Promo bubble: reveal after a short delay, hide on click, jump to offers */
+  /* Promo bubble: homepage only, once per session, same as the reference. */
   const bubble = document.querySelector(".promo-bubble");
   if (bubble) {
-    window.setTimeout(() => bubble.classList.add("is-on"), 2600);
+    const lang = root.lang || "ar";
+    const path = location.pathname.replace(/\/+$/, "");
+    const excluded = /^\/[a-z]{2}\/(booking|account|my-booking|programs\/)/.test(location.pathname);
+    const forced = new URLSearchParams(location.search).get("promo") === "1";
+    const flag = (name) => {
+      try { return sessionStorage.getItem(name); } catch (e) { return null; }
+    };
+    const setFlag = (name) => {
+      try { sessionStorage.setItem(name, "1"); } catch (e) { /* storage unavailable */ }
+    };
+    const isHome = path === "/" + lang;
+    const hidden = flag("gk-promo-bubble") !== null;
+    const canShow = !excluded && !hidden && (forced || (isHome && flag("gk-promo-shown") !== "1"));
+    if (canShow) window.setTimeout(() => {
+      setFlag("gk-promo-shown");
+      bubble.classList.add("is-on");
+    }, 2600);
     bubble.querySelector(".promo-bubble-btn")?.addEventListener("click", () => {
       document.querySelector(".promo-bubble-x")?.click();
       document.getElementById("offers")?.scrollIntoView({ behavior: "smooth" });
       const fallback = [...document.querySelectorAll("h2")].find((h) => h.textContent.includes("أقم أكثر"));
       fallback?.scrollIntoView({ behavior: "smooth" });
     });
-    bubble.querySelector(".promo-bubble-x")?.addEventListener("click", () => bubble.classList.remove("is-on"));
+    bubble.querySelector(".promo-bubble-x")?.addEventListener("click", () => {
+      try { sessionStorage.setItem("gk-promo-bubble", "0"); } catch (e) { /* storage unavailable */ }
+      bubble.classList.remove("is-on");
+    });
   }
 
   /* Gallery lightbox */
