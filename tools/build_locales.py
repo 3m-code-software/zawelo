@@ -10,7 +10,11 @@ from site_content import (ADDRESSES, DIRS, HEADINGS, LOCALES, ROOT, TAGLINES,
                           WA_MESSAGES, clean_body, load_contact, replacement_list)
 
 BASE = "https://grandkush-eg.com"
-ROUTES = ["", "rooms", "trips", "programs", "offers", "gallery", "about", "contact"]
+ROUTES = [
+    "", "rooms", "trips", "programs", "offers", "gallery", "about", "contact",
+    "booking", "account/login", "my-booking", "faq", "privacy", "terms",
+    "cancellation-policy",
+]
 DETAILS = {
     "rooms": ["tutankhamun", "hatshepsut", "khufu", "nefertari", "kandaka", "kashta",
               "nefertiti", "taharqa", "alara", "family-a", "family-b", "family-suite"],
@@ -77,7 +81,14 @@ def build_locale(locale):
 
     for key in KEYS:
         if locale == "ar":
-            html = open(source_for(locale, key), encoding="utf-8").read()
+            source = source_for(locale, key)
+            if not os.path.exists(source):
+                html = fetch(BASE + "/ar" + ("/" + key if key else "")).decode("utf-8", "replace")
+                os.makedirs(os.path.dirname(source), exist_ok=True)
+                with open(source, "w", encoding="utf-8") as f:
+                    f.write(html)
+            else:
+                html = open(source, encoding="utf-8").read()
         else:
             path = f"/{locale}" + ("/" + key if key else "")
             html = fetch(BASE + path).decode("utf-8", "replace")
