@@ -54,6 +54,13 @@ export async function POST(request) {
       inserted = result.data;
       break;
     }
+    if (result.error.code === "23P01") {
+      return json({ error: "dates_unavailable" }, 409);
+    }
+    if (result.error.code === "40P01" && attempt < 3) {
+      await new Promise((resolve) => setTimeout(resolve, 40 * (attempt + 1)));
+      continue;
+    }
     if (result.error.code !== "23505") {
       error = result.error;
       break;

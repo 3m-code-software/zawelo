@@ -1,5 +1,6 @@
 -- Zawelo booking schema. Safe to re-run; all statements are idempotent.
 create extension if not exists pgcrypto;
+create extension if not exists btree_gist;
 
 create table if not exists public.bookings (
   id uuid primary key default gen_random_uuid(),
@@ -51,7 +52,18 @@ create index if not exists bookings_status_created_idx
 create index if not exists bookings_dates_idx
   on public.bookings (slug, check_in, check_out)
   where status in ('pending', 'confirmed');
-create index if not exists bookings_email_idx
+
+-- Prevent double-booking the same room for overlapping [check_in, check_out)
+-- ranges. Pending holds inventory until the hotel confirms or rejects.
+alter table public.bookings
+  drop constraint if exists bookings_no_room_overlap;
+alter table public.bookings
+  add constraint bookings_no_room_overlap
+  exclude using gist (
+    slug with =,
+    daterange(check_in, check_out, '[)') with &&
+  )
+  where (kind = 'room' and status in ('pending', 'confirmed'));create index if not exists bookings_email_idx
   on public.bookings (lower(guest_email));
 create index if not exists booking_trips_reference_idx
   on public.booking_trips (reference);
