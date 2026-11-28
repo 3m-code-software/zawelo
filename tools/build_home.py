@@ -40,6 +40,12 @@ replacements = [
     ("https://www.facebook.com/profile.php?id=61595691232687", contact["facebook"]),
     ("%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D9%81%D9%86%D8%AF%D9%82%20%D8%AC%D8%B1%D8%A7%D9%86%D8%AF%20%D9%83%D9%88%D8%B4!%20%D9%84%D8%AF%D9%8A%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1.",
      quote(contact["whatsappMessage"])),
+    ("مبنى 1، شارع بشر الخطاب، حدائق الأهرام القديمة، الجيزة، مصر", contact["addressDisplay"]),
+    ("في حدائق الأهرام القديمة، الجيزة", contact["areaHeading"]),
+    ("https://www.google.com/maps/search/?api=1&amp;query=Old+Pyramids+Gardens+Giza",
+     contact["mapsUrl"]),
+    ("https://maps.google.com/maps?q=Grand%20Egyptian%20Museum%20Giza&amp;z=15&amp;output=embed",
+     contact["mapsEmbed"]),
 ]
 for old, new in replacements:
     body = body.replace(old, new)
@@ -76,4 +82,5 @@ for name in sorted(os.listdir(os.path.join(PUBLIC, "css"))):
 
 print("markup chars:", len(body))
 print("contact:", contact["phoneDisplay"], "|", contact["email"])
+print("address:", contact["addressDisplay"])
 print("styles:", sorted(os.listdir(STYLES)))

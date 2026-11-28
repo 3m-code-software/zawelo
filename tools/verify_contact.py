@@ -1,8 +1,10 @@
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-old = ["grandkush", "booking@zawelo.com", "201141276822", "1095065630", "01007175214", "@grandkushhub", "61595691232687"]
-new = ["01066094050", "+201066094050", "201066094050", "3mcodesoftwaresolutions@gmail.com", "MrMustafaHussin"]
+old = ["grandkush", "booking@zawelo.com", "201141276822", "1095065630", "01007175214", "@grandkushhub", "61595691232687",
+       "مبنى 1", "بشر الخطاب", "Old+Pyramids+Gardens+Giza", "Grand%20Egyptian%20Museum%20Giza", "حدائق الأهرام القديمة"]
+new = ["01066094050", "+201066094050", "201066094050", "3mcodesoftwaresolutions@gmail.com", "MrMustafaHussin",
+       "محمد سالم", "الطالبية", "29.9976872", "31.1767328", "12553"]
 files = ["lib/home-markup.js", "public/contact.js", "public/site.js", "app/layout.js", "config/contact.json"]
 for rel in files:
     text = open(os.path.join(ROOT, rel), encoding="utf-8").read()

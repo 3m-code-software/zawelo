@@ -34,6 +34,19 @@ const jsonLd = {
   telephone: contact.phoneDisplay,
   email: contact.email,
   sameAs: [contact.facebook],
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: contact.addressFull,
+    addressLocality: "الطالبية",
+    addressRegion: "الجيزة",
+    postalCode: contact.postalCode,
+    addressCountry: "EG",
+  },
+  geo: {
+    "@type": "GeoCoordinates",
+    latitude: contact.latitude,
+    longitude: contact.longitude,
+  },
 };
 
 export default function RootLayout({ children }) {

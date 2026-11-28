@@ -5,5 +5,13 @@
   "whatsapp": "201066094050",
   "email": "3mcodesoftwaresolutions@gmail.com",
   "facebook": "https://www.facebook.com/MrMustafaHussin",
-  "whatsappMessage": "مرحباً زاولو! لدي استفسار."
+  "whatsappMessage": "مرحباً زاولو! لدي استفسار.",
+  "addressDisplay": "5-26 شارع محمد سالم، الطالبية القبلية، الجيزة",
+  "addressFull": "5-26 شارع محمد سالم، الطالبية القبلية، الطالبية، محافظة الجيزة 12553",
+  "areaHeading": "في الطالبية، الجيزة",
+  "postalCode": "12553",
+  "latitude": 29.9976872,
+  "longitude": 31.1767328,
+  "mapsUrl": "https://www.google.com/maps/place/3M+Code+Software+Solutions/@29.9976872,31.1767328,17z/data=!4m2!3m1!1s0x145847d41f401539:0x8ef2d00227c669b0?hl=ar",
+  "mapsEmbed": "https://maps.google.com/maps?q=29.9976872%2C31.1767328&amp;z=15&amp;output=embed"
 }
