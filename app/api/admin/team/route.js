@@ -1,6 +1,8 @@
 import { requireAdmin } from "../../../../lib/server/auth.js";
 import { getServiceSupabase, logAdminAction } from "../../../../lib/server/admin.js";
-import { assertSameOrigin, randomToken, sha256 } from "../../../../lib/server/security.js";
+import { assertSameOrigin, limitOrResponse, randomToken, sha256 } from "../../../../lib/server/security.js";
+import { adminTeamInviteSchema } from "../../../../lib/server/validation/admin.js";
+import { zodError } from "../../../../lib/server/validation/common.js";
 
 export const runtime = "nodejs";
 
@@ -27,26 +29,23 @@ export async function GET(request) {
 export async function POST(request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
+  const limited = await limitOrResponse(request, "admin-team-invite", { limit: 15, windowMs: 60_000 });
+  if (limited) return limited;
   const { actor, error } = await requireAdmin(request, "admin");
   if (error) return error;
-  let body;
-  try { body = await request.json(); } catch { return Response.json({ error: "invalid_json" }, { status: 400 }); }
-  const email = String(body.email || "").trim().toLowerCase();
-  const fullName = String(body.fullName || "").trim().slice(0, 120);
-  const phone = String(body.phone || "").trim().slice(0, 40);
-  const role = ["owner","admin","operator","viewer"].includes(body.role) ? body.role : "viewer";
+  let body; try { body = await request.json(); } catch { return Response.json({ error: "invalid_json" }, { status: 400 }); }
+  const parsed = adminTeamInviteSchema.safeParse(body);
+  if (!parsed.success) return Response.json(zodError(parsed.error), { status: 400 });
+  const { email, fullName, phone, role } = parsed.data;
   if (role === "owner" && actor.role !== "owner") return Response.json({ error: "forbidden" }, { status: 403 });
 
   const token = randomToken(24);
-  const tokenHash = sha256(token);
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   const db = getServiceSupabase();
   const { data, error: dbError } = await db.from("admin_team_invites").insert({
-    email, full_name: fullName, phone, role, token_hash: tokenHash,
-    invited_by: actor.userId === "legacy-admin" ? null : actor.userId,
-    invited_by_email: actor.email || "", expires_at: expiresAt,
-  }).select("*").single();
-  if (dbError) return Response.json({ error: "database_error", detail: dbError.message }, { status: 500 });
+    email, full_name: fullName, phone, role, token_hash: sha256(token),
+    invited_by: actor.userId, expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+  }).select().single();
+  if (dbError) return Response.json({ error: "database_error" }, { status: 500 });
   await logAdminAction({ actor, action: "team.invite_create", entityType: "admin_team_invite", entityId: data.id, metadata: { email, role }, request });
-  return Response.json({ invite: { ...data, token_hash: undefined }, token, inviteUrl: inviteUrl(token) });
+  return Response.json({ invite: { ...data, token_hash: undefined }, inviteUrl: inviteUrl(token), telegramStart: `invite_${token}` }, { status: 201 });
 }
