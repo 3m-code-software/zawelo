@@ -1,5 +1,6 @@
 import Script from "next/script";
 
+import contact from "../config/contact.json";
 import "./styles/12cf66eeff34d1d0.css";
 import "./styles/3099b6746a231c0d.css";
 import "./styles/fd2e83cb79df3617.css";
@@ -25,6 +26,16 @@ export const viewport = {
   colorScheme: "light",
 };
 
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Hotel",
+  name: "زاولو",
+  description: "زاولو — احجز مكانك بسهولة.",
+  telephone: contact.phoneDisplay,
+  email: contact.email,
+  sameAs: [contact.facebook],
+};
+
 export default function RootLayout({ children }) {
   return (
     <html
@@ -33,7 +44,12 @@ export default function RootLayout({ children }) {
       className="js __variable_5ba5b1 __variable_498e3c __variable_c6658e __variable_145d65 __variable_14d268 __variable_92d913 __variable_00df8c __variable_05aaaf"
     >
       <body className="site">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         {children}
+        <Script src="/contact.js" strategy="beforeInteractive" />
         <Script src="/site.js" strategy="afterInteractive" />
       </body>
     </html>

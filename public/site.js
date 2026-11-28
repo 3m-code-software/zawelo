@@ -175,6 +175,9 @@
   /* Support panel — closed by default, same behaviour as the reference widget */
   const fab = document.querySelector(".sup-fab");
   if (fab && !document.querySelector(".sup-panel")) {
+    const contact = window.ZAWELO_CONTACT || {};
+    const waNumber = contact.whatsapp || "201066094050";
+    const waMessage = contact.whatsappMessage || "مرحباً زاولو! لدي استفسار.";
     const headset = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1.6"/><rect x="17" y="13" width="4" height="6" rx="1.6"/><path d="M19 19c0 1.5-1.5 2.5-4 2.5h-2"/></svg>';
     const closeIcon = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     const chevron = '<svg class="ic flip sup-opt-go" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
@@ -201,7 +204,7 @@
       '<li><button type="button" class="sup-opt"><span class="sup-opt-ic is-live">' +
       '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3.5V15H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M19 9h1a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v3l-3.5-3H12"/></svg>' +
       '</span><span class="sup-opt-txt"><b>تحدّث مع فريقنا</b><small>شخص حقيقي · يتطلب حساباً مجانياً</small></span>' + chevron + '</button></li>' +
-      '<li><a class="sup-opt" href="https://wa.me/201141276822?text=' + encodeURIComponent("مرحباً زاولو! لدي استفسار.") + '" target="_blank" rel="noopener noreferrer"><span class="sup-opt-ic is-wa">' +
+      '<li><a class="sup-opt" href="https://wa.me/' + waNumber + '?text=' + encodeURIComponent(waMessage) + '" target="_blank" rel="noopener noreferrer"><span class="sup-opt-ic is-wa">' +
       '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 8.5c-.3 3.2 3 6.6 6.3 6.4l.9-1.6-2-1-1 .8a4 4 0 0 1-2.4-2.4l.8-1-1-2z"/></svg>' +
       '</span><span class="sup-opt-txt"><b>واتساب</b><small>راسل الاستقبال مباشرة</small></span>' + chevron + '</a></li>' +
       '</ul></div>';

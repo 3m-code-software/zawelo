@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "fetch:reference": "python tools/fetch_reference.py",
-    "build:home": "python tools/build_home.py"
+    "build:home": "python tools/build_home.py",
+    "verify:contact": "python tools/verify_contact.py"
   },
   "dependencies": {
     "next": "16.4.6",
