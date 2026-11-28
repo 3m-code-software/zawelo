@@ -3,28 +3,28 @@ import { randomBytes } from "node:crypto";
 import { prepareBooking } from "../../../lib/server/booking-input.js";
 import { adminDb } from "../../../lib/server/db.js";
 import { notifyAdmin } from "../../../lib/server/notify.js";
+import { assertSameOrigin, limitOrResponse } from "../../../lib/server/security.js";
+import { bookingCreateSchema } from "../../../lib/server/validation/booking.js";
+import { zodError } from "../../../lib/server/validation/common.js";
 
 export const runtime = "nodejs";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-function makeReference() {
-  return "ZW-" + [...randomBytes(6)].map((byte) => ALPHABET[byte % ALPHABET.length]).join("");
-}
-
-function json(body, status = 200) {
-  return Response.json(body, { status });
-}
+function makeReference() { return "ZW-" + [...randomBytes(6)].map((byte) => ALPHABET[byte % ALPHABET.length]).join(""); }
+function json(body, status = 200) { return Response.json(body, { status }); }
 
 export async function POST(request) {
-  let payload;
-  try {
-    payload = await request.json();
-  } catch {
-    return json({ error: "invalid_json" }, 400);
-  }
+  const originError = assertSameOrigin(request);
+  if (originError) return originError;
+  const limited = await limitOrResponse(request, "booking-create", { limit: 10, windowMs: 10 * 60 * 1000 });
+  if (limited) return limited;
 
-  const prepared = prepareBooking(payload);
+  let payload;
+  try { payload = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+  const parsed = bookingCreateSchema.safeParse(payload);
+  if (!parsed.success) return json(zodError(parsed.error), 400);
+
+  const prepared = prepareBooking(parsed.data);
   if (prepared.error) return json({ error: prepared.error }, 400);
   const { trips: bookingTrips, ...booking } = prepared.value;
   const db = adminDb();
@@ -50,44 +50,20 @@ export async function POST(request) {
       .insert({ ...booking, reference: makeReference(), status: "pending", admin_note: "" })
       .select()
       .single();
-    if (!result.error) {
-      inserted = result.data;
-      break;
-    }
-    if (result.error.code === "23P01") {
-      return json({ error: "dates_unavailable" }, 409);
-    }
-    if (result.error.code === "40P01" && attempt < 3) {
-      await new Promise((resolve) => setTimeout(resolve, 40 * (attempt + 1)));
-      continue;
-    }
-    if (result.error.code !== "23505") {
-      error = result.error;
-      break;
-    }
+    if (!result.error) { inserted = result.data; break; }
+    if (result.error.code === "23P01") return json({ error: "dates_unavailable" }, 409);
+    if (result.error.code === "40P01" && attempt < 3) { await new Promise((r) => setTimeout(r, 40 * (attempt + 1))); continue; }
+    if (result.error.code !== "23505") { error = result.error; break; }
   }
   if (error || !inserted) { console.error("booking insert", error); return json({ error: "database_error" }, 500); }
 
   if (bookingTrips.length) {
     const { error: tripError } = await db.from("booking_trips").insert(
-      bookingTrips.map((trip) => ({
-        reference: inserted.reference,
-        slug: trip.slug,
-        trip_date: trip.date,
-        persons: trip.persons,
-        unit_price: trip.price,
-      }))
+      bookingTrips.map((trip) => ({ reference: inserted.reference, slug: trip.slug, trip_date: trip.date, persons: trip.persons, unit_price: trip.price }))
     );
     if (tripError) { console.error("booking trips insert", tripError); return json({ error: "database_error" }, 500); }
   }
 
   await notifyAdmin(inserted, "created");
-
-  return json({
-    ok: true,
-    reference: inserted.reference,
-    status: inserted.status,
-    total: Number(inserted.total_amount),
-    currency: inserted.currency,
-  }, 201);
+  return json({ ok: true, reference: inserted.reference, status: inserted.status, total: Number(inserted.total_amount), currency: inserted.currency }, 201);
 }
