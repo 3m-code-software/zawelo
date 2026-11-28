@@ -10,6 +10,7 @@
     "build:home": "python tools/build_home.py",
     "build:pages": "python tools/build_pages.py",
     "build:details": "python tools/build_details.py",
+    "build:locales": "python tools/build_locales.py",
     "verify:contact": "python tools/verify_contact.py"
   },
   "dependencies": {
