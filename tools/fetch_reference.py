@@ -49,7 +49,10 @@ for u in font_urls:
     data = fetch(u)
     save("public/fonts/" + os.path.basename(urlparse(u).path), data)
 
-asset_paths = set()
+asset_paths = {
+    "/videos/hero/hero-rooftop-v4.mp4",
+    "/videos/hero/hero-rooftop-v4-720.mp4",
+}
 for m in re.findall(r'(?:src|poster|href)="(/[^\"]+)"', html):
     if m.startswith("/_next/static/css/"):
         continue
