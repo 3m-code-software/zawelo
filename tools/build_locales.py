@@ -6,6 +6,7 @@ import re
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+from page_copy import apply_body, description_for, title_for
 from site_content import (ADDRESSES, BOOKING_LABELS, CAL_LABELS, DIRS,
                           HEADINGS, LOCALES, LOC_INFO_MIN, NIGHT_LABELS, ROOT,
                           TAGLINES, TRIP_TIMELINE_MIN, WA_MESSAGES, clean_body,
@@ -128,8 +129,11 @@ def build_locale(locale):
         description = apply_rules(html_lib.unescape(raw_desc.group(1))) if raw_desc else tagline
         if key == "":
             title = description = tagline
+        else:
+            title = title_for(locale, key, title)
+            description = description_for(locale, key, description)
         pages[key] = {
-            "markup": clean_body(html, contact, locale),
+            "markup": apply_body(clean_body(html, contact, locale), locale, key),
             "title": title,
             "description": description,
         }
