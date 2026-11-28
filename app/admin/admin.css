@@ -30,14 +30,15 @@ button, input, select, textarea { font: inherit; }
 .ad-shell { display: grid; grid-template-columns: 260px minmax(0,1fr); min-height: 100vh; }
 .ad-sidebar { background: linear-gradient(180deg, #1b1828 0%, #141221 100%); color: #fff; padding: 28px 20px; display: flex; flex-direction: column; gap: 28px; position: sticky; top: 0; height: 100vh; }
 .ad-brand strong { display: block; font-size: 28px; line-height: 1.1; margin: 4px 0; letter-spacing: -.02em; }
-.ad-brand p { margin: 0; color: rgba(255,255,255,.62); font-size: 13px; }
+.ad-brand p { margin: 0; color: rgba(255,255,255,.66); font-size: 13px; line-height: 1.6; }
 .ad-eyebrow { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--ad-gold); }
 .ad-sidebar .ad-eyebrow { color: #e0b35a; }
 .ad-nav { display: grid; gap: 6px; }
 .ad-nav-item { display: block; padding: 11px 14px; border-radius: 10px; color: rgba(255,255,255,.78); font-weight: 600; }
 .ad-nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
 .ad-nav-item.is-active { background: rgba(194,80,43,.18); color: #fff; box-shadow: inset 0 0 0 1px rgba(194,80,43,.35); }
-.ad-sidebar-foot { margin-top: auto; }
+.ad-sidebar-foot { margin-top: auto; display: grid; gap: 12px; }
+.ad-sidebar-hint { margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.05); color: rgba(255,255,255,.68); font-size: 12px; line-height: 1.6; }
 
 .ad-main { padding: 32px; max-width: 1600px; width: 100%; }
 .ad-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; margin-bottom: 24px; }
@@ -48,7 +49,8 @@ button, input, select, textarea { font: inherit; }
 .ad-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; margin-bottom: 24px; }
 .ad-stat { background: var(--ad-surface); border: 1px solid var(--ad-line); border-radius: var(--ad-radius); padding: 20px; box-shadow: var(--ad-shadow); }
 .ad-stat-label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ad-mid); margin-bottom: 8px; }
-.ad-stat strong { font-size: 32px; line-height: 1; letter-spacing: -.03em; }
+.ad-stat strong { display: block; font-size: 32px; line-height: 1; letter-spacing: -.03em; }
+.ad-stat small { display: block; margin-top: 8px; color: var(--ad-muted); font-size: 12px; font-weight: 600; }
 .ad-stat.is-pending strong { color: var(--ad-warn); }
 .ad-stat.is-confirmed strong { color: var(--ad-ok); }
 .ad-stat.is-cancelled strong { color: var(--ad-danger); }
@@ -78,15 +80,20 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: rgba(19
 
 .ad-list { padding: 20px 24px 24px; display: grid; gap: 14px; }
 .ad-loading, .ad-empty { padding: 48px 24px; text-align: center; color: var(--ad-mid); font-size: 15px; background: var(--ad-surface-alt); border: 1px dashed #d9d3ca; border-radius: 14px; }
+.ad-empty strong { display: block; font-size: 16px; color: var(--ad-ink); margin-bottom: 4px; }
+.ad-empty p { margin: 0; color: var(--ad-mid); }
 
 .ad-booking { border: 1px solid var(--ad-line); border-radius: 16px; background: #fff; overflow: hidden; }
 .ad-booking:hover { border-color: #d4ccc0; box-shadow: 0 4px 16px rgba(16,24,40,.04); }
-.ad-booking-head { display: flex; justify-content: space-between; gap: 16px; padding: 18px 20px; cursor: pointer; align-items: flex-start; }
-.ad-booking-main { min-width: 0; }
+.ad-booking-head { width: 100%; display: flex; justify-content: space-between; gap: 16px; padding: 18px 20px; cursor: pointer; align-items: flex-start; background: transparent; border: 0; text-align: left; font: inherit; color: inherit; }
+.ad-booking-head:hover { background: #fdfcfb; }
+.ad-booking-head:focus-visible { outline: 2px solid rgba(194,80,43,.3); outline-offset: -2px; }
+.ad-booking-main { min-width: 0; flex: 1; }
 .ad-ref-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .ad-ref { font: 700 16px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; color: var(--ad-ink); }
+.ad-kind { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #efe8df; color: #6b4c2a; }
 .ad-guest { font-size: 16px; font-weight: 700; margin: 0 0 2px; color: var(--ad-ink); }
-.ad-sub { color: var(--ad-mid); font-size: 13px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ad-sub { color: var(--ad-mid); font-size: 13px; margin: 0; line-height: 1.5; }
 .ad-booking-right { text-align: right; display: grid; gap: 6px; justify-items: end; flex-shrink: 0; }
 .ad-price { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
 .ad-date { font-size: 12px; color: var(--ad-muted); }
@@ -104,6 +111,14 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: rgba(19
 .ad-detail-value a { color: var(--ad-terra); font-weight: 600; }
 .ad-note-box { padding: 12px 14px; background: #fff; border: 1px solid var(--ad-line); border-radius: 10px; font-size: 13px; color: var(--ad-mid); margin-bottom: 16px; }
 .ad-note-box strong { color: var(--ad-ink); }
+.ad-trips { display: grid; gap: 8px; margin-bottom: 16px; padding: 14px; background: #fff; border: 1px solid var(--ad-line); border-radius: 12px; }
+.ad-trips-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ad-muted); }
+.ad-trip { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding-top: 8px; border-top: 1px dashed #e6ddd1; }
+.ad-trip:first-of-type { padding-top: 0; border-top: 0; }
+.ad-trip-main { display: grid; gap: 2px; }
+.ad-trip-main b { font-size: 14px; color: var(--ad-ink); }
+.ad-trip-main span { font-size: 12px; color: var(--ad-mid); }
+.ad-trip-price { font-size: 13px; font-weight: 700; color: var(--ad-terra); white-space: nowrap; }
 .ad-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 16px; border-top: 1px solid #efeae2; }
 .ad-actions select { width: 170px; }
 .ad-actions input { flex: 1; min-width: 200px; }

@@ -531,21 +531,67 @@
       form.after(box);
     }
 
+    const rooms = catalogue.rooms[lang] || [];
+    const trips = catalogue.trips[lang] || [];
+    const roomsBySlug = Object.fromEntries(rooms.map((item) => [item.slug, item]));
+    const tripsBySlug = Object.fromEntries(trips.map((item) => [item.slug, item]));
+    const fmtDate = (value) => {
+      if (!value) return "—";
+      const date = new Date(value + "T00:00:00Z");
+      if (Number.isNaN(date.getTime())) return value;
+      try {
+        return new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
+      } catch {
+        return value;
+      }
+    };
+    const roomName = (booking) => {
+      if (booking.kind === "trip") {
+        const trip = tripsBySlug[booking.slug] || tripsBySlug[fullTrip(booking.slug)];
+        return trip?.name || booking.slug.replace(/^trips\//, "");
+      }
+      return roomsBySlug[booking.slug]?.name || booking.slug.replace(/^rooms\//, "");
+    };
+    const dateText = (booking) => booking.kind === "trip"
+      ? fmtDate(booking.tripDate)
+      : `${fmtDate(booking.checkIn)} → ${fmtDate(booking.checkOut)}`;
+    const guestsText = (booking) => {
+      const parts = [`${booking.adults} ${L.adults || "adults"}`];
+      if (Number(booking.children) > 0) parts.push(`${booking.children} ${L.children || "children"}`);
+      return parts.join(" · ");
+    };
+
     const card = (booking) => {
       const waNumber = String(contact.whatsapp || "201066094050").replace(/\D/g, "");
       const message = `${L.reference}: ${booking.reference}`;
       const wrap = document.createElement("div");
       wrap.className = "zwb-manage-card";
+
+      const head = document.createElement("div");
+      head.className = "zwb-manage-head";
+      const ref = document.createElement("div");
+      ref.className = "zwb-manage-ref";
+      const refLabel = document.createElement("span");
+      refLabel.textContent = L.reference;
+      const refValue = document.createElement("b");
+      refValue.dir = "ltr";
+      refValue.textContent = booking.reference;
+      ref.append(refLabel, refValue);
+      const status = document.createElement("span");
+      status.className = `zwb-status zwb-status-${booking.status || "pending"}`;
+      status.textContent = statusLabel(booking.status);
+      head.append(ref, status);
+      wrap.appendChild(head);
+
       const lines = [
-        [L.reference, booking.reference],
-        [L.status, statusLabel(booking.status)],
-        [L.room, booking.slug],
-        [L.dates, booking.kind === "trip" ? booking.tripDate : `${booking.checkIn} → ${booking.checkOut}`],
-        [L.adults, `${booking.adults} · ${L.children}: ${booking.children}`],
-        [L.total, `${booking.total} ${booking.currency}`],
+        [booking.kind === "trip" ? (L.trips || L.room) : L.room, roomName(booking)],
+        [L.dates, dateText(booking)],
+        [L.adults, guestsText(booking)],
+        [L.total, money(booking.total)],
       ];
       lines.forEach(([label, value]) => {
         const row = document.createElement("div");
+        row.className = "zwb-manage-row";
         const span = document.createElement("span");
         span.textContent = label;
         const strong = document.createElement("b");
@@ -553,21 +599,45 @@
         row.append(span, strong);
         wrap.appendChild(row);
       });
+
       if (booking.trips?.length) {
-        const row = document.createElement("div");
-        const span = document.createElement("span");
-        span.textContent = L.trips;
-        const strong = document.createElement("b");
-        strong.textContent = booking.trips.map((trip) => trip.slug.replace("trips/", "")).join(", ");
-        row.append(span, strong);
-        wrap.appendChild(row);
+        const section = document.createElement("div");
+        section.className = "zwb-manage-trips";
+        const title = document.createElement("div");
+        title.className = "zwb-manage-trips-title";
+        title.textContent = L.trips;
+        section.appendChild(title);
+        booking.trips.forEach((trip) => {
+          const item = document.createElement("div");
+          item.className = "zwb-manage-trip";
+          const info = document.createElement("div");
+          info.className = "zwb-manage-trip-info";
+          const name = document.createElement("b");
+          const tripItem = tripsBySlug[trip.slug] || tripsBySlug[fullTrip(trip.slug)];
+          name.textContent = tripItem?.name || trip.slug.replace(/^trips\//, "");
+          const meta = document.createElement("small");
+          const metaParts = [];
+          if (trip.date) metaParts.push(fmtDate(trip.date));
+          const persons = int(trip.persons, 1, 1, 12);
+          metaParts.push(`${persons} ${L.persons || ""}`.trim());
+          meta.textContent = metaParts.join(" · ");
+          info.append(name, meta);
+          const price = document.createElement("b");
+          price.className = "zwb-manage-trip-price";
+          price.textContent = money((Number(trip.price) || 0) * persons);
+          item.append(info, price);
+          section.appendChild(item);
+        });
+        wrap.appendChild(section);
       }
+
       if (booking.adminNote) {
         const note = document.createElement("p");
         note.className = "zwb-note";
         note.textContent = booking.adminNote;
         wrap.appendChild(note);
       }
+
       const actions = document.createElement("div");
       actions.className = "bf-actions zwb-actions";
       const wa = document.createElement("a");
@@ -589,18 +659,23 @@
         cancel.addEventListener("click", async () => {
           if (!window.confirm(L.cancelConfirm)) return;
           cancel.disabled = true;
-          const response = await fetch("/api/bookings/cancel", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ reference: booking.reference, email: inputs[1]?.value }),
-          });
-          const result = await response.json();
-          if (response.ok) {
-            box.innerHTML = "";
-            box.appendChild(card(result.booking));
-          } else {
+          try {
+            const response = await fetch("/api/bookings/cancel", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ reference: booking.reference, email: inputs[1]?.value }),
+            });
+            const result = await response.json();
+            if (response.ok) {
+              box.innerHTML = "";
+              box.appendChild(card(result.booking));
+            } else {
+              cancel.disabled = false;
+              box.textContent = result.error === "contact_hotel" ? L.whatsapp : (statusLabel(result.error) || L.error);
+            }
+          } catch {
             cancel.disabled = false;
-            box.textContent = result.error === "contact_hotel" ? L.whatsapp : (statusLabel(result.error) || L.error);
+            box.textContent = L.error;
           }
         });
         actions.appendChild(cancel);

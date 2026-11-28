@@ -15,13 +15,14 @@ export default async function AdminPage() {
             <div className="ad-brand">
               <span className="ad-eyebrow">Zawelo</span>
               <strong>Reservations</strong>
-              <p>Admin dashboard</p>
+              <p>Manage booking requests, confirmations, and guest communication.</p>
             </div>
             <nav className="ad-nav" aria-label="Dashboard">
               <span className="ad-nav-item is-active">Bookings</span>
               <a className="ad-nav-item" href="/en" target="_blank" rel="noreferrer">View site</a>
             </nav>
             <div className="ad-sidebar-foot">
+              <p className="ad-sidebar-hint">Tip: click a booking to view details and update its status.</p>
               <button type="button" id="ad-logout" className="ad-btn ad-btn-quiet ad-btn-full">Log out</button>
             </div>
           </aside>
@@ -31,7 +32,7 @@ export default async function AdminPage() {
               <div>
                 <span className="ad-eyebrow">Dashboard</span>
                 <h1>Bookings</h1>
-                <p>Review requests, confirm stays, and manage cancellations.</p>
+                <p>Review new requests, confirm stays, and keep booking details clear for the team.</p>
               </div>
               <div className="ad-head-actions">
                 <button type="button" id="ad-refresh" className="ad-btn ad-btn-quiet">Refresh</button>
@@ -39,10 +40,10 @@ export default async function AdminPage() {
             </header>
 
             <div className="ad-stats" aria-label="Booking stats">
-              <div className="ad-stat"><span className="ad-stat-label">Total</span><strong id="ad-stat-total">0</strong></div>
-              <div className="ad-stat is-pending"><span className="ad-stat-label">Pending</span><strong id="ad-stat-pending">0</strong></div>
-              <div className="ad-stat is-confirmed"><span className="ad-stat-label">Confirmed</span><strong id="ad-stat-confirmed">0</strong></div>
-              <div className="ad-stat is-cancelled"><span className="ad-stat-label">Cancelled / Rejected</span><strong id="ad-stat-closed">0</strong></div>
+              <div className="ad-stat"><span className="ad-stat-label">Total</span><strong id="ad-stat-total">0</strong><small>All bookings</small></div>
+              <div className="ad-stat is-pending"><span className="ad-stat-label">Pending</span><strong id="ad-stat-pending">0</strong><small>Need review</small></div>
+              <div className="ad-stat is-confirmed"><span className="ad-stat-label">Confirmed</span><strong id="ad-stat-confirmed">0</strong><small>Ready to host</small></div>
+              <div className="ad-stat is-cancelled"><span className="ad-stat-label">Closed</span><strong id="ad-stat-closed">0</strong><small>Cancelled / rejected</small></div>
             </div>
 
             <section className="ad-card">
@@ -60,7 +61,7 @@ export default async function AdminPage() {
                   </label>
                   <label className="ad-field ad-field-grow">
                     <span>Search</span>
-                    <input id="ad-search" type="search" placeholder="Reference, guest, email, room..." autoComplete="off" />
+                    <input id="ad-search" type="search" placeholder="Search by reference, guest, email, phone, room..." autoComplete="off" />
                   </label>
                 </div>
                 <span id="ad-count" className="ad-count" aria-live="polite" />
@@ -89,6 +90,7 @@ export default async function AdminPage() {
           </section>
         </div>
       )}
+      <Script src="/booking-data.js" strategy="afterInteractive" />
       <Script src="/admin.js" strategy="afterInteractive" />
     </main>
   );
