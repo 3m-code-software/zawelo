@@ -9,6 +9,7 @@ import "../styles/3099b6746a231c0d.css";
 import "../styles/fd2e83cb79df3617.css";
 import "../styles/d325c72a30b5068c.css";
 import "../styles/zz-zawelo.css";
+import "../styles/zz-booking.css";
 
 export const viewport = {
   width: "device-width",
@@ -84,7 +85,9 @@ export default async function RootLayout({ children, params }) {
         {children}
         <Script src="/dynamic.js" strategy="beforeInteractive" />
         <Script src="/contact.js" strategy="beforeInteractive" />
+        <Script src="/booking-data.js" strategy="beforeInteractive" />
         <Script src="/site.js" strategy="afterInteractive" />
+        <Script src="/booking.js" strategy="afterInteractive" />
         <Analytics />
       </body>
     </html>

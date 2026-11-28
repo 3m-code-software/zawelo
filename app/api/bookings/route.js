@@ -1,0 +1,86 @@
+import { randomBytes } from "node:crypto";
+
+import { prepareBooking } from "../../../lib/server/booking-input.js";
+import { adminDb } from "../../../lib/server/db.js";
+import { notifyAdmin } from "../../../lib/server/notify.js";
+
+export const runtime = "nodejs";
+
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function makeReference() {
+  return "ZW-" + [...randomBytes(6)].map((byte) => ALPHABET[byte % ALPHABET.length]).join("");
+}
+
+function json(body, status = 200) {
+  return Response.json(body, { status });
+}
+
+export async function POST(request) {
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
+
+  const prepared = prepareBooking(payload);
+  if (prepared.error) return json({ error: prepared.error }, 400);
+  const { trips: bookingTrips, ...booking } = prepared.value;
+  const db = adminDb();
+
+  if (booking.kind === "room") {
+    const { data: clash, error: clashError } = await db
+      .from("bookings")
+      .select("reference")
+      .eq("slug", booking.slug)
+      .in("status", ["pending", "confirmed"])
+      .lt("check_in", booking.check_out)
+      .gt("check_out", booking.check_in)
+      .limit(1);
+    if (clashError) { console.error("availability query", clashError); return json({ error: "database_error" }, 500); }
+    if (clash?.length) return json({ error: "dates_unavailable" }, 409);
+  }
+
+  let inserted = null;
+  let error = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const result = await db
+      .from("bookings")
+      .insert({ ...booking, reference: makeReference(), status: "pending", admin_note: "" })
+      .select()
+      .single();
+    if (!result.error) {
+      inserted = result.data;
+      break;
+    }
+    if (result.error.code !== "23505") {
+      error = result.error;
+      break;
+    }
+  }
+  if (error || !inserted) { console.error("booking insert", error); return json({ error: "database_error" }, 500); }
+
+  if (bookingTrips.length) {
+    const { error: tripError } = await db.from("booking_trips").insert(
+      bookingTrips.map((trip) => ({
+        reference: inserted.reference,
+        slug: trip.slug,
+        trip_date: trip.date,
+        persons: trip.persons,
+        unit_price: trip.price,
+      }))
+    );
+    if (tripError) { console.error("booking trips insert", tripError); return json({ error: "database_error" }, 500); }
+  }
+
+  await notifyAdmin(inserted, "created");
+
+  return json({
+    ok: true,
+    reference: inserted.reference,
+    status: inserted.status,
+    total: Number(inserted.total_amount),
+    currency: inserted.currency,
+  }, 201);
+}

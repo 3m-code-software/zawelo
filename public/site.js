@@ -151,9 +151,10 @@
         checkOut.value = start.toISOString().slice(0, 10);
       }
     };
-    stepper.querySelectorAll("button").forEach((btn) => {
-      const label = btn.getAttribute("aria-label") || "";
-      btn.addEventListener("click", () => apply(label.includes("زيادة") ? 1 : -1));
+    /* Button order is decrease then increase in every locale, so this works
+       for all 8 languages without relying on translated aria-labels. */
+    stepper.querySelectorAll("button").forEach((btn, index) => {
+      btn.addEventListener("click", () => apply(index === 0 ? -1 : 1));
     });
     if (checkIn && checkOut) {
       checkIn.addEventListener("change", () => {
@@ -322,6 +323,10 @@
     let start = inDate?.value || "";
     let end = outDate?.value || "";
     let view = monthStart(start ? parse(start) : min);
+    /* Real occupancy comes from confirmed/pending bookings; dates are half-open. */
+    let bookedRanges = [];
+    const isBooked = (key) => bookedRanges.some(([from, to]) => key >= from && key < to);
+    const spansBooked = (from, to) => bookedRanges.some(([a, b]) => a < to && b > from);
     const chevron = (path) => '<svg class="ic flip" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"></path></svg>';
 
     const render = () => {
@@ -342,7 +347,7 @@
           if (key === start) classes.push("is-start");
           if (key === end) classes.push("is-end");
           if (inRange) classes.push("is-in");
-          const booked = false;
+          const booked = isBooked(key);
           if (booked) classes.push("is-booked");
           if (booked && !past) classes.push("is-off");
           cells.push(
@@ -391,6 +396,7 @@
             end = "";
           } else {
             end = key;
+            if (spansBooked(start, end)) end = "";
           }
           if (inDate) inDate.value = start;
           if (outDate) outDate.value = end;
@@ -405,6 +411,16 @@
     };
 
     render();
+    const roomSlug = location.pathname.match(/\/rooms\/([^/]+)/)?.[1] || "";
+    if (roomSlug) {
+      fetch("/api/availability?room=" + encodeURIComponent(roomSlug))
+        .then((response) => (response.ok ? response.json() : { ranges: [] }))
+        .then((data) => {
+          bookedRanges = Array.isArray(data.ranges) ? data.ranges : [];
+          render();
+        })
+        .catch(() => { /* keep the calendar usable if the API is unavailable */ });
+    }
     [inDate, outDate].forEach((input) => input?.addEventListener("change", () => {
       start = inDate?.value || "";
       end = outDate?.value || "";
@@ -451,8 +467,13 @@
       }
       if (btn) {
         btn.textContent = picked ? (labels.continue || "Continue") : baseBtnText;
-        if (picked) btn.removeAttribute("disabled");
-        else btn.setAttribute("disabled", "");
+        if (picked) {
+          btn.dataset.date = picked;
+          btn.removeAttribute("disabled");
+        } else {
+          delete btn.dataset.date;
+          btn.setAttribute("disabled", "");
+        }
       }
     };
 

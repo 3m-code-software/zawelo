@@ -1,0 +1,613 @@
+/* Zawelo live booking flow. Keeps the reference markup pixel-identical and
+   adds the 5-step wizard, booking lookup and room/trip call-to-action wiring. */
+(() => {
+  const root = document.documentElement;
+  const lang = root.lang || "ar";
+  const catalogue = window.ZAWELO_BOOKING_DATA || { labels: {}, rooms: {}, trips: {} };
+  const L = catalogue.labels[lang] || catalogue.labels.en || catalogue.labels.ar || {};
+  const contact = window.ZAWELO_CONTACT || {};
+  const params = new URLSearchParams(window.location.search);
+  const page = document.querySelector(".zw-page")?.dataset.page || "";
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;",
+  })[c]);
+  const money = (value) => "$" + Number(value || 0).toLocaleString("en-US");
+  const int = (value, fallback, min, max) => {
+    const number = Number.parseInt(value, 10);
+    return Number.isNaN(number) ? fallback : Math.min(max, Math.max(min, number));
+  };
+  const fullRoom = (value) => value ? (value.startsWith("rooms/") ? value : "rooms/" + value) : "";
+  const fullTrip = (value) => value ? (value.startsWith("trips/") ? value : "trips/" + value) : "";
+  const statusLabel = (status) => L[status] || status;
+  const addDays = (value, days) => {
+    const date = new Date(value + "T00:00:00Z");
+    if (Number.isNaN(date.getTime())) return "";
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
+
+  function attachSteppers(scope) {
+    scope.querySelectorAll(".stepper:not([data-zwb-bound])").forEach((stepper) => {
+      stepper.setAttribute("data-zwb-bound", "1");
+      const output = stepper.querySelector("output");
+      const buttons = [...stepper.querySelectorAll("button")];
+      if (!output || buttons.length < 2) return;
+      buttons.forEach((button, index) => {
+        button.addEventListener("click", () => {
+          const min = Number(output.dataset.min || (index === 0 ? 0 : 1));
+          const max = Number(output.dataset.max || 12);
+          const delta = index === 0 ? -1 : 1;
+          output.textContent = String(Math.min(max, Math.max(min, (parseInt(output.textContent, 10) || min) + delta)));
+          output.dispatchEvent(new Event("zwb:step", { bubbles: true }));
+        });
+      });
+    });
+  }
+
+  /* Room pages: the reference already links to /booking with the current
+     dates. Keep that link in sync with whatever the visitor picks. */
+  function initRoomPage() {
+    const card = document.querySelector(".book-card");
+    const link = card?.querySelector('a.btn[href*="/booking?"]');
+    if (!link) return;
+    const dates = [...card.querySelectorAll('input[type="date"]')];
+    const sync = () => {
+      const url = new URL(link.href, window.location.origin);
+      if (dates[0]) url.searchParams.set("checkIn", dates[0].value);
+      if (dates[1]) url.searchParams.set("checkOut", dates[1].value);
+      const outputs = [...card.querySelectorAll(".stepper output")];
+      if (outputs[1]) url.searchParams.set("adults", outputs[1].textContent.trim());
+      if (outputs[2]) url.searchParams.set("children", outputs[2].textContent.trim());
+      link.href = url.pathname + url.search;
+    };
+    dates.forEach((input) => input.addEventListener("change", sync));
+    card.addEventListener("zwb:step", sync);
+    sync();
+  }
+
+  /* Trip pages: turn "Continue" into a booking request pre-filled with the
+     picked date and party size. */
+  function initTripPage() {
+    const card = document.querySelector(".book-card .bc-form");
+    const button = document.querySelector(".book-card .btn");
+    const slug = page.replace("trips/", "");
+    if (card && button && slug) {
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        const date = button.dataset.date || "";
+        if (!date) return;
+        const persons = int(card.querySelector(".stepper output")?.textContent, 2, 1, 12);
+        window.location.href = `/${lang}/booking?trip=${encodeURIComponent(slug)}&date=${date}&persons=${persons}`;
+      });
+    }
+    document.querySelectorAll(`a.link[href="/${lang}/booking"]`).forEach((link) => {
+      const url = new URL(link.href, window.location.origin);
+      url.searchParams.set("trip", slug);
+      link.href = url.pathname + url.search;
+    });
+  }
+
+  function initWizard() {
+    const bf = document.querySelector(".bf");
+    const main = document.querySelector(".bf-main");
+    const aside = document.querySelector(".bf-sum-body");
+    if (!bf || !main || !aside) return;
+
+    const state = {
+      step: 1,
+      maxStep: 1,
+      checkIn: params.get("checkIn") || "",
+      checkOut: params.get("checkOut") || "",
+      adults: int(params.get("adults"), 2, 1, 12),
+      children: int(params.get("children"), 0, 0, 8),
+      room: fullRoom(params.get("room")),
+      trips: params.get("trip") ? [{
+        slug: fullTrip(params.get("trip")),
+        date: params.get("date") || "",
+        persons: int(params.get("persons"), 2, 1, 12),
+      }] : [],
+      guests: { name: "", email: "", phone: "", countryCode: "20", requests: "" },
+    };
+    const originalStep1 = main.innerHTML;
+    if (params.get("trip")) state.trips = state.trips.filter((trip) => catalogue.trips[lang]?.some((item) => item.slug === trip.slug));
+
+    const rooms = catalogue.rooms[lang] || [];
+    const trips = catalogue.trips[lang] || [];
+    const roomsBySlug = Object.fromEntries(rooms.map((item) => [item.slug, item]));
+    const tripsBySlug = Object.fromEntries(trips.map((item) => [item.slug, item]));
+
+    const nights = () => {
+      if (!state.checkIn || !state.checkOut) return 0;
+      const value = Math.round((new Date(state.checkOut + "T00:00:00Z") - new Date(state.checkIn + "T00:00:00Z")) / 86400000);
+      return Math.min(30, Math.max(0, value));
+    };
+    const tripTotal = () => state.trips.reduce((sum, trip) => sum + (tripsBySlug[trip.slug]?.price || 0) * trip.persons, 0);
+    const total = () => (state.room ? (roomsBySlug[state.room]?.price || 0) * nights() : 0) + tripTotal();
+
+    function syncSummary() {
+      let box = aside.querySelector(".zwb-sum");
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "zwb-sum";
+        aside.prepend(box);
+      }
+      const lines = [];
+      if (state.room) lines.push(`<div><span>${esc(L.roomSelected)}</span><b>${esc(roomsBySlug[state.room]?.name || state.room)}</b></div>`);
+      else lines.push(`<div><span>${esc(L.room)}</span><b>${esc(L.noRoom)}</b></div>`);
+      lines.push(`<div><span>${esc(L.dates)}</span><b>${esc(state.checkIn || "—")} → ${esc(state.checkOut || state.trips[0]?.date || "—")}</b></div>`);
+      if (state.trips.length) {
+        lines.push(`<div><span>${esc(L.trips)}</span><b>${state.trips.map((trip) => esc(tripsBySlug[trip.slug]?.name || trip.slug)).join(", ")}</b></div>`);
+      }
+      lines.push(`<div class="zwb-sum-total"><span>${esc(L.total)}</span><b>${esc(money(total()))}</b></div>`);
+      lines.push(`<p>${esc(L.noPrepay)}</p>`);
+      box.innerHTML = lines.join("");
+    }
+
+    function updateSteps() {
+      [...bf.querySelectorAll(".bf-steps li")].forEach((item, index) => {
+        const number = index + 1;
+        item.classList.toggle("is-on", number === state.step);
+        item.classList.toggle("is-done", number < state.step);
+        const button = item.querySelector("button");
+        if (button) button.disabled = number > state.maxStep;
+      });
+    }
+
+    function readStep1() {
+      const dates = [...main.querySelectorAll('input[type="date"]')];
+      if (dates[0]) state.checkIn = dates[0].value;
+      if (dates[1]) state.checkOut = dates[1].value;
+      const outputs = [...main.querySelectorAll(".stepper output")];
+      if (outputs[1]) state.adults = int(outputs[1].textContent, state.adults, 1, 12);
+      if (outputs[2]) state.children = int(outputs[2].textContent, state.children, 0, 8);
+      syncSummary();
+    }
+
+    function renderStep1() {
+      main.innerHTML = originalStep1;
+      const dates = [...main.querySelectorAll('input[type="date"]')];
+      if (dates[0]) dates[0].value = state.checkIn;
+      if (dates[1]) dates[1].value = state.checkOut;
+      const outputs = [...main.querySelectorAll(".stepper output")];
+      if (outputs[0]) {
+        outputs[0].dataset.min = "1";
+        outputs[0].dataset.max = "30";
+        outputs[0].textContent = String(Math.max(1, nights()));
+      }
+      if (outputs[1]) {
+        outputs[1].dataset.min = "1";
+        outputs[1].textContent = String(state.adults);
+      }
+      if (outputs[2]) {
+        outputs[2].dataset.min = "0";
+        outputs[2].textContent = String(state.children);
+      }
+      const hint = main.querySelector(".fld-hint");
+      if (hint) hint.textContent = hint.textContent.replace(/^\d+/, String(Math.max(1, nights())));
+      const recalc = () => {
+        if (dates[0]?.value && dates[1]?.value) {
+          const value = Math.round((new Date(dates[1].value + "T00:00:00Z") - new Date(dates[0].value + "T00:00:00Z")) / 86400000);
+          const count = Math.min(30, Math.max(1, value));
+          if (outputs[0]) outputs[0].textContent = String(count);
+          if (hint) hint.textContent = hint.textContent.replace(/^\d+/, String(count));
+        }
+        readStep1();
+      };
+      dates.forEach((input) => input.addEventListener("change", recalc));
+      attachSteppers(main);
+      outputs[0]?.addEventListener("zwb:step", () => {
+        const count = Math.max(1, int(outputs[0].textContent, 1, 1, 30));
+        outputs[0].textContent = String(count);
+        if (dates[0]?.value && dates[1]) dates[1].value = addDays(dates[0].value, count);
+        if (hint) hint.textContent = hint.textContent.replace(/^\d+/, String(count));
+        readStep1();
+      });
+      let error = main.querySelector("#zwb-step1-error");
+      if (!error) {
+        error = document.createElement("p");
+        error.className = "zwb-error";
+        error.id = "zwb-step1-error";
+        error.setAttribute("role", "alert");
+        main.querySelector(".bf-actions")?.after(error);
+      }
+      main.querySelector(".bf-actions .btn")?.addEventListener("click", () => {
+        readStep1();
+        if (!state.checkIn || !state.checkOut || nights() < 1) {
+          error.textContent = L.invalidDates || L.invalid || L.error;
+          return;
+        }
+        error.textContent = "";
+        state.maxStep = Math.max(state.maxStep, 2);
+        go(2);
+      });
+      syncSummary();
+    }
+
+    function renderStep2() {
+      const skip = `
+        <button type="button" class="zwb-choice${state.room ? "" : " is-on"}" data-room="">
+          <span class="zwb-choice-body"><b>${esc(L.noRoom || "No room — trip only")}</b><small>${esc(L.tripOnly || "Trip only")}</small></span>
+          <span class="zwb-check" aria-hidden="true"></span>
+        </button>`;
+      const options = skip + rooms.map((room) => `
+        <button type="button" class="zwb-choice${room.slug === state.room ? " is-on" : ""}" data-room="${esc(room.slug)}">
+          ${room.slug ? `<img src="/uploads/${esc(room.slug.split("/")[1])}/01.jpg?w=320" alt="" loading="lazy" decoding="async"/>` : ""}
+          <span class="zwb-choice-body"><b>${esc(room.name)}</b><small>${money(room.price)} ${esc(L.perNight)}</small></span>
+          <span class="zwb-check" aria-hidden="true"></span>
+        </button>`).join("");
+      main.innerHTML = `
+        <section class="bf-panel">
+          <h2 class="h3">${esc(L.chooseRoom)}</h2>
+          <div class="zwb-grid">${options}</div>
+          <div class="bf-actions zwb-actions">
+            <button type="button" class="btn btn-quiet" data-back>${esc(L.back)}</button>
+            <button type="button" class="btn btn-terra" data-next>${esc(L.continue)}</button>
+          </div>
+        </section>`;
+      main.querySelectorAll("[data-room]").forEach((button) => {
+        button.addEventListener("click", () => {
+          state.room = button.dataset.room;
+          main.querySelectorAll("[data-room]").forEach((item) => item.classList.toggle("is-on", item === button));
+          syncSummary();
+        });
+      });
+      wireNav(2, () => true);
+    }
+
+    function renderStep3() {
+      const selected = Object.fromEntries(state.trips.map((trip) => [trip.slug, trip]));
+      const options = trips.map((trip) => {
+        const picked = selected[trip.slug];
+        return `
+          <label class="zwb-trip${picked ? " is-on" : ""}">
+            <input type="checkbox" data-trip="${esc(trip.slug)}"${picked ? " checked" : ""}/>
+            <span class="zwb-trip-name"><b>${esc(trip.name)}</b><small>${money(trip.price)} ${esc(L.perPerson)}</small></span>
+            <span class="zwb-trip-fields"${picked ? "" : " hidden"}>
+              <input type="date" aria-label="${esc(L.tripDate)}" data-trip-date="${esc(trip.slug)}" value="${esc(picked?.date || state.checkIn || "")}"/>
+              <input type="number" min="1" max="12" aria-label="${esc(L.persons)}" data-trip-persons="${esc(trip.slug)}" value="${picked?.persons || state.adults}"/>
+            </span>
+          </label>`;
+      }).join("");
+      main.innerHTML = `
+        <section class="bf-panel">
+          <h2 class="h3">${esc(L.trips)}</h2>
+          <div class="zwb-list">${options}</div>
+          <div class="bf-actions zwb-actions">
+            <button type="button" class="btn btn-quiet" data-back>${esc(L.back)}</button>
+            <button type="button" class="btn btn-terra" data-next>${esc(L.continue)}</button>
+          </div>
+          <p class="zwb-error" id="zwb-step-error" role="alert"></p>
+        </section>`;
+      main.querySelectorAll("[data-trip]").forEach((checkbox) => {
+        checkbox.addEventListener("change", () => {
+          const label = checkbox.closest(".zwb-trip");
+          label.classList.toggle("is-on", checkbox.checked);
+          label.querySelector(".zwb-trip-fields").hidden = !checkbox.checked;
+        });
+      });
+      wireNav(3, () => {
+        state.trips = [...main.querySelectorAll("[data-trip]:checked")].map((checkbox) => ({
+          slug: checkbox.dataset.trip,
+          date: main.querySelector(`[data-trip-date="${checkbox.dataset.trip}"]`)?.value || state.checkIn,
+          persons: int(main.querySelector(`[data-trip-persons="${checkbox.dataset.trip}"]`)?.value, state.adults, 1, 12),
+        }));
+        syncSummary();
+        const error = main.querySelector("#zwb-step-error");
+        if (!state.room && !state.trips.length) {
+          if (error) error.textContent = L.invalid || L.error;
+          return false;
+        }
+        if (error) error.textContent = "";
+        return true;
+      });
+    }
+
+    function countryOptions() {
+      const countries = window.ZAWELO_DYNAMIC?.countries || [];
+      if (!countries.length || !window.Intl?.DisplayNames) {
+        return '<option value="20">🇪🇬 Egypt +20</option>';
+      }
+      const display = new Intl.DisplayNames([lang], { type: "region" });
+      const flag = (code) => String.fromCodePoint(...[...code].map((ch) => 127397 + ch.charCodeAt(0)));
+      return countries
+        .map((item) => ({ ...item, name: display.of(item.c) || item.c }))
+        .sort((a, b) => a.name.localeCompare(b.name, lang))
+        .map((item) => `<option value="${esc(item.d)}"${item.d === "20" ? " selected" : ""}>${flag(item.c)} ${esc(item.name)} +${esc(item.d)}</option>`)
+        .join("");
+    }
+
+    function renderStep4() {
+      const g = state.guests;
+      main.innerHTML = `
+        <section class="bf-panel">
+          <h2 class="h3">${esc(L.details)}</h2>
+          <form class="zwb-form" novalidate>
+            <label class="fld"><span>${esc(L.fullName)}</span><input name="name" required maxlength="120" autocomplete="name" value="${esc(g.name)}"/></label>
+            <div class="form-row">
+              <label class="fld"><span>${esc(L.email)}</span><input name="email" type="email" required maxlength="150" autocomplete="email" value="${esc(g.email)}"/></label>
+              <label class="fld"><span>${esc(L.phone)}</span><span class="zwb-phone">
+                <select name="countryCode" aria-label="${esc(L.phone)}">${countryOptions()}</select>
+                <input name="phone" type="tel" required maxlength="24" autocomplete="tel-national" value="${esc(g.phone)}"/>
+              </span></label>
+            </div>
+            <label class="fld"><span>${esc(L.requests)}</span><textarea name="requests" rows="4" maxlength="1000" placeholder="${esc(L.requestsPh)}">${esc(g.requests)}</textarea></label>
+          </form>
+          <div class="bf-actions zwb-actions">
+            <button type="button" class="btn btn-quiet" data-back>${esc(L.back)}</button>
+            <button type="button" class="btn btn-terra" data-next>${esc(L.continue)}</button>
+          </div>
+        </section>`;
+      const readGuests = () => {
+        const form = main.querySelector(".zwb-form");
+        const field = (name) => form.elements.namedItem(name);
+        state.guests = {
+          name: field("name").value.trim(),
+          email: field("email").value.trim(),
+          phone: field("phone").value.trim(),
+          countryCode: field("countryCode").value,
+          requests: field("requests").value.trim(),
+        };
+      };
+      main.querySelector(".zwb-form")?.addEventListener("input", readGuests);
+      wireNav(4, () => {
+        readGuests();
+        if (state.guests.name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.guests.email) || state.guests.phone.replace(/\D/g, "").length < 6) {
+          main.querySelector(".zwb-form")?.classList.add("is-invalid");
+          main.querySelector(".zwb-form input[name='name']")?.focus();
+          return false;
+        }
+        main.querySelector(".zwb-form")?.classList.remove("is-invalid");
+        return true;
+      });
+    }
+
+    function renderStep5() {
+      const g = state.guests;
+      const tripLabels = state.trips.map((trip) => `${tripsBySlug[trip.slug]?.name || trip.slug} × ${trip.persons}`).join(", ");
+      main.innerHTML = `
+        <section class="bf-panel">
+          <h2 class="h3">${esc(L.review)}</h2>
+          <div class="zwb-review">
+            <div><span>${esc(L.room)}</span><b>${esc(state.room ? roomsBySlug[state.room]?.name : L.noRoom)}</b></div>
+            <div><span>${esc(L.dates)}</span><b>${esc(state.checkIn || "—")} → ${esc(state.checkOut || "—")}${state.room ? ` · ${nights()} ${esc(L.nights)}` : ""}</b></div>
+            <div><span>${esc(L.adults)}</span><b>${state.adults}${state.children ? ` · ${state.children} ${esc(L.children)}` : ""}</b></div>
+            ${tripLabels ? `<div><span>${esc(L.trips)}</span><b>${esc(tripLabels)}</b></div>` : ""}
+            <div><span>${esc(L.fullName)}</span><b>${esc(g.name)}</b></div>
+            <div><span>${esc(L.email)}</span><b>${esc(g.email)}</b></div>
+            <div><span>${esc(L.phone)}</span><b>+${esc(g.countryCode)} ${esc(g.phone)}</b></div>
+            ${g.requests ? `<div><span>${esc(L.requests)}</span><b>${esc(g.requests)}</b></div>` : ""}
+            <div class="zwb-sum-total"><span>${esc(L.total)}</span><b>${esc(money(total()))}</b></div>
+          </div>
+          <p class="zwb-note">${esc(L.noPrepay)}</p>
+          <div class="bf-actions zwb-actions">
+            <button type="button" class="btn btn-quiet" data-back>${esc(L.back)}</button>
+            <button type="button" class="btn btn-terra" id="zwb-send">${esc(L.send)}</button>
+          </div>
+          <p class="zwb-error" id="zwb-error" role="alert"></p>
+        </section>`;
+      wireNav(5, () => true);
+      main.querySelector("#zwb-send")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        const error = main.querySelector("#zwb-error");
+        error.textContent = "";
+        button.disabled = true;
+        button.textContent = L.loading;
+        try {
+          const response = await fetch("/api/bookings", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              kind: state.room ? "room" : "trip",
+              slug: state.room || state.trips[0]?.slug || "",
+              locale: lang,
+              checkIn: state.room ? state.checkIn : null,
+              checkOut: state.room ? state.checkOut : null,
+              adults: state.adults,
+              children: state.children,
+              guestName: state.guests.name,
+              guestEmail: state.guests.email,
+              guestPhone: state.guests.phone,
+              countryCode: state.guests.countryCode,
+              requests: state.guests.requests,
+              trips: state.trips.filter((trip) => tripsBySlug[trip.slug]),
+            }),
+          });
+          const result = await response.json();
+          if (!response.ok) {
+            const messages = {
+              invalid_dates: L.invalidDates || L.invalid,
+              invalid_guest: L.invalid,
+              dates_unavailable: `${L.reserved} — ${L.error}`,
+            };
+            error.textContent = messages[result.error] || L.error;
+            button.disabled = false;
+            button.textContent = L.send;
+            return;
+          }
+          renderSuccess(result.reference);
+        } catch {
+          error.textContent = L.error;
+          button.disabled = false;
+          button.textContent = L.send;
+        }
+      });
+    }
+
+    function renderSuccess(reference) {
+      const waNumber = String(contact.whatsapp || "201066094050").replace(/\D/g, "");
+      const message = `${L.successTitle} — ${reference}\n${window.location.origin}/${lang}/my-booking`;
+      main.innerHTML = `
+        <section class="bf-panel zwb-success" role="status">
+          <span class="zwb-tick" aria-hidden="true">✓</span>
+          <h2 class="h3">${esc(L.successTitle)}</h2>
+          <p>${esc(L.successBody)}</p>
+          <div class="zwb-review"><div><span>${esc(L.reference)}</span><b dir="ltr">${esc(reference)}</b></div>
+            <div><span>${esc(L.status)}</span><b>${esc(statusLabel("pending"))}</b></div>
+            <div class="zwb-sum-total"><span>${esc(L.total)}</span><b>${esc(money(total()))}</b></div></div>
+          <div class="bf-actions zwb-actions">
+            <a class="btn btn-terra" href="https://wa.me/${esc(waNumber)}?text=${encodeURIComponent(message)}" target="_blank" rel="noopener">${esc(L.whatsapp)}</a>
+            <a class="btn btn-quiet" href="/${esc(lang)}/my-booking">${esc(L.manage)}</a>
+          </div>
+        </section>`;
+      syncSummary();
+      main.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function wireNav(step, beforeNext) {
+      main.querySelector("[data-back]")?.addEventListener("click", () => go(step - 1));
+      main.querySelector("[data-next]")?.addEventListener("click", () => {
+        if (!beforeNext()) return;
+        state.maxStep = Math.max(state.maxStep, step + 1);
+        go(step + 1);
+      });
+    }
+
+    function go(step) {
+      if (step < 1 || step > 5 || step > state.maxStep) return;
+      state.step = step;
+      updateSteps();
+      if (step === 1) renderStep1();
+      if (step === 2) renderStep2();
+      if (step === 3) renderStep3();
+      if (step === 4) renderStep4();
+      if (step === 5) renderStep5();
+      bf.querySelector(".bf-anchor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    [...bf.querySelectorAll(".bf-steps button")].forEach((button, index) => {
+      button.addEventListener("click", () => go(index + 1));
+    });
+
+    if (state.room || state.trips.length) {
+      state.maxStep = state.room ? 2 : 3;
+      state.step = state.maxStep;
+    }
+    updateSteps();
+    renderStep1();
+    if (state.step !== 1) go(state.step);
+  }
+
+  function initManage() {
+    const form = document.querySelector(".mb-form");
+    if (!form) return;
+    const inputs = form.querySelectorAll(".form-row input");
+    let box = form.parentElement.querySelector(".zwb-manage");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "zwb-manage";
+      form.after(box);
+    }
+
+    const card = (booking) => {
+      const waNumber = String(contact.whatsapp || "201066094050").replace(/\D/g, "");
+      const message = `${L.reference}: ${booking.reference}`;
+      const wrap = document.createElement("div");
+      wrap.className = "zwb-manage-card";
+      const lines = [
+        [L.reference, booking.reference],
+        [L.status, statusLabel(booking.status)],
+        [L.room, booking.slug],
+        [L.dates, booking.kind === "trip" ? booking.tripDate : `${booking.checkIn} → ${booking.checkOut}`],
+        [L.adults, `${booking.adults} · ${L.children}: ${booking.children}`],
+        [L.total, `${booking.total} ${booking.currency}`],
+      ];
+      lines.forEach(([label, value]) => {
+        const row = document.createElement("div");
+        const span = document.createElement("span");
+        span.textContent = label;
+        const strong = document.createElement("b");
+        strong.textContent = value;
+        row.append(span, strong);
+        wrap.appendChild(row);
+      });
+      if (booking.trips?.length) {
+        const row = document.createElement("div");
+        const span = document.createElement("span");
+        span.textContent = L.trips;
+        const strong = document.createElement("b");
+        strong.textContent = booking.trips.map((trip) => trip.slug.replace("trips/", "")).join(", ");
+        row.append(span, strong);
+        wrap.appendChild(row);
+      }
+      if (booking.adminNote) {
+        const note = document.createElement("p");
+        note.className = "zwb-note";
+        note.textContent = booking.adminNote;
+        wrap.appendChild(note);
+      }
+      const actions = document.createElement("div");
+      actions.className = "bf-actions zwb-actions";
+      const wa = document.createElement("a");
+      wa.className = "btn btn-terra";
+      wa.href = `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
+      wa.target = "_blank";
+      wa.rel = "noopener";
+      wa.textContent = L.whatsapp;
+      actions.appendChild(wa);
+      const arrival = booking.kind === "trip" ? booking.tripDate : booking.checkIn;
+      const cutoff = arrival ? Date.parse(arrival + "T00:00:00Z") - 24 * 60 * 60 * 1000 : null;
+      const canCancel = !["cancelled", "rejected"].includes(booking.status)
+        && (cutoff === null || (Number.isFinite(cutoff) && Date.now() < cutoff));
+      if (canCancel) {
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "btn btn-quiet";
+        cancel.textContent = L.cancelRequest;
+        cancel.addEventListener("click", async () => {
+          if (!window.confirm(L.cancelConfirm)) return;
+          cancel.disabled = true;
+          const response = await fetch("/api/bookings/cancel", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ reference: booking.reference, email: inputs[1]?.value }),
+          });
+          const result = await response.json();
+          if (response.ok) {
+            cancel.closest(".zwb-manage-card").replaceWith(card(result.booking));
+          } else {
+            cancel.disabled = false;
+            box.textContent = result.error === "contact_hotel" ? L.whatsapp : (statusLabel(result.error) || L.error);
+          }
+        });
+        actions.appendChild(cancel);
+      }
+      wrap.appendChild(actions);
+      return wrap;
+    };
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      box.textContent = L.loading;
+      try {
+        const response = await fetch("/api/bookings/lookup", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ reference: inputs[0]?.value, email: inputs[1]?.value }),
+        });
+        const result = await response.json();
+        box.textContent = "";
+        if (!response.ok) {
+          box.textContent = result.error === "not_found" ? L.notFound : L.error;
+          return;
+        }
+        box.appendChild(card(result.booking));
+      } catch {
+        box.textContent = L.error;
+      }
+    });
+  }
+
+  /* site.js owns the room-page nights stepper; binding it here too would
+     double-count. The wizard and trip card get their own scoped bindings. */
+  if (page === "booking") initWizard();
+  else if (page.startsWith("rooms/")) initRoomPage();
+  else if (page.startsWith("trips/")) {
+    const form = document.querySelector(".book-card .bc-form");
+    if (form) {
+      const output = form.querySelector(".stepper output");
+      if (output) output.dataset.min = "1";
+      attachSteppers(form);
+    }
+    initTripPage();
+  } else if (page === "my-booking") initManage();
+})();

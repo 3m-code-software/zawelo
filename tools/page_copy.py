@@ -324,6 +324,8 @@ def title_for(locale, key, current):
 
 
 def apply_body(body, locale, key):
+    # The reference uses GK- for booking references; Zawelo uses ZW-.
+    body = body.replace("GK-", "ZW-")
     entry = PAGE_COPY.get(locale, {}).get(key)
     if not entry:
         return body

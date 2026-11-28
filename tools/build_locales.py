@@ -259,3 +259,9 @@ dynamic_js = (
 with open(os.path.join(PUBLIC, "dynamic.js"), "w", encoding="utf-8") as f:
     f.write(dynamic_js)
 print("dynamic.js:", len(dynamic["countries"]), "countries")
+
+# Booking UI catalogue and authoritative USD prices are derived from the pages
+# above, so they can never drift away from the visible room/trip names.
+from build_booking_data import build as build_booking_catalogue
+
+build_booking_catalogue()

@@ -1,0 +1,29 @@
+{
+  "rooms": {
+    "rooms/tutankhamun": 36.0,
+    "rooms/hatshepsut": 35.0,
+    "rooms/khufu": 40.0,
+    "rooms/nefertari": 32.0,
+    "rooms/kandaka": 28.0,
+    "rooms/kashta": 32.0,
+    "rooms/nefertiti": 40.0,
+    "rooms/taharqa": 32.0,
+    "rooms/alara": 32.0,
+    "rooms/family-a": 32.0,
+    "rooms/family-b": 32.0,
+    "rooms/family-suite": 60.0
+  },
+  "trips": {
+    "trips/giza-pyramids": 50.0,
+    "trips/grand-egyptian-museum": 55.0,
+    "trips/sunset-camel-ride": 35.0,
+    "trips/saqqara-memphis-dahshur": 55.0,
+    "trips/nile-dinner-cruise": 80.0,
+    "trips/sound-and-light-show": 30.0,
+    "trips/old-cairo-khan-el-khalili": 50.0,
+    "trips/airport-transfer": 25.0,
+    "trips/port-said-day-trip": 130.0,
+    "trips/alexandria-day-trip": 110.0,
+    "trips/fayoum-full-day-experience": 110.0
+  }
+}
