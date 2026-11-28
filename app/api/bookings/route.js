@@ -6,6 +6,7 @@ import { notifyAdmin } from "../../../lib/server/notify.js";
 import { assertSameOrigin, limitOrResponse } from "../../../lib/server/security.js";
 import { bookingCreateSchema } from "../../../lib/server/validation/booking.js";
 import { zodError } from "../../../lib/server/validation/common.js";
+import { getCustomerSession } from "../../../lib/server/customer-auth.js";
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,8 @@ export async function POST(request) {
   const prepared = prepareBooking(parsed.data);
   if (prepared.error) return json({ error: prepared.error }, 400);
   const { trips: bookingTrips, ...booking } = prepared.value;
+  const customer = await getCustomerSession().catch(() => null);
+  if (customer?.userId) booking.user_id = customer.userId;
   const db = adminDb();
 
   if (booking.kind === "room") {

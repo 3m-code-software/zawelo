@@ -8,6 +8,10 @@ export async function proxy(request) {
 
   const rules = [
     [pathname.startsWith("/api/admin/login"), "proxy:admin-login", { limit: 10, windowMs: 60_000 }],
+    [pathname.startsWith("/api/auth/login"), "proxy:auth-login", { limit: 10, windowMs: 60_000 }],
+    [pathname.startsWith("/api/auth/signup"), "proxy:auth-signup", { limit: 10, windowMs: 60_000 }],
+    [pathname.startsWith("/api/auth/forgot-password"), "proxy:auth-forgot", { limit: 10, windowMs: 60_000 }],
+    [pathname.startsWith("/api/auth/reset-password"), "proxy:auth-reset", { limit: 10, windowMs: 60_000 }],
     [pathname.startsWith("/api/telegram/webhook"), "proxy:telegram", { limit: 120, windowMs: 60_000 }],
     [pathname.startsWith("/api/bookings/lookup"), "proxy:booking-lookup", { limit: 20, windowMs: 60_000 }],
     [pathname.startsWith("/api/bookings/cancel"), "proxy:booking-cancel", { limit: 10, windowMs: 60_000 }],
@@ -30,4 +34,4 @@ export async function proxy(request) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/", "/api/admin/login", "/api/telegram/webhook", "/api/bookings/:path*", "/api/availability"] };
+export const config = { matcher: ["/", "/api/admin/login", "/api/auth/:path*", "/api/telegram/webhook", "/api/bookings/:path*", "/api/availability"] };

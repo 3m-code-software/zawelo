@@ -158,3 +158,43 @@ alter table public.admin_profiles add column if not exists telegram_chat_id text
 alter table public.admin_profiles add column if not exists telegram_username text not null default '';
 create index if not exists admin_profiles_telegram_idx on public.admin_profiles (telegram_chat_id);
 
+-- ---------------------------------------------------------------------------
+-- Customer auth, profiles, and booking ownership (Phase 2A).
+-- Customers authenticate through Supabase Auth. Bookings keep guest fields for
+-- backward compatibility and can optionally be linked to a customer account.
+-- ---------------------------------------------------------------------------
+
+alter table public.bookings add column if not exists user_id uuid references auth.users(id) on delete set null;
+create index if not exists bookings_user_idx on public.bookings (user_id, created_at desc);
+
+create table if not exists public.customer_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text not null unique,
+  full_name text not null default '',
+  phone text not null default '',
+  country text not null default '',
+  date_of_birth date,
+  avatar_url text not null default '',
+  passport_image_url text not null default '',
+  details text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists customer_profiles_email_idx on public.customer_profiles (lower(email));
+
+drop trigger if exists zawelo_customer_profiles_updated_at on public.customer_profiles;
+create trigger zawelo_customer_profiles_updated_at
+  before update on public.customer_profiles
+  for each row execute function public.zawelo_set_updated_at();
+
+alter table public.customer_profiles enable row level security;
+-- No anon policies by default; access through server routes/service role.
+-- Optional storage buckets for profile uploads (idempotent).
+insert into storage.buckets (id, name, public)
+values ('customer-avatars', 'customer-avatars', true)
+on conflict (id) do nothing;
+insert into storage.buckets (id, name, public)
+values ('customer-passports', 'customer-passports', false)
+on conflict (id) do nothing;
+
