@@ -57,8 +57,10 @@ export default function RootLayout({ children }) {
       className="js __variable_5ba5b1 __variable_498e3c __variable_c6658e __variable_145d65 __variable_14d268 __variable_92d913 __variable_00df8c __variable_05aaaf"
     >
       <body className="site">
-        <script
+        <Script
+          id="zawelo-jsonld"
           type="application/ld+json"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         {children}

@@ -9,6 +9,7 @@
     "fetch:reference": "python tools/fetch_reference.py",
     "build:home": "python tools/build_home.py",
     "build:pages": "python tools/build_pages.py",
+    "build:details": "python tools/build_details.py",
     "verify:contact": "python tools/verify_contact.py"
   },
   "dependencies": {

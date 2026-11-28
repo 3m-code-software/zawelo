@@ -33,6 +33,7 @@ def replacement_list(contact):
          quote(contact["whatsappMessage"])),
         ("مبنى 1، شارع بشر الخطاب، حدائق الأهرام القديمة، الجيزة، مصر", contact["addressDisplay"]),
         ("في حدائق الأهرام القديمة، الجيزة", contact["areaHeading"]),
+        ("حدائق الأهرام القديمة، الجيزة", "الطالبية، الجيزة"),
         ("https://www.google.com/maps/search/?api=1&amp;query=Old+Pyramids+Gardens+Giza",
          contact["mapsUrl"]),
         ("https://maps.google.com/maps?q=Grand%20Egyptian%20Museum%20Giza&amp;z=15&amp;output=embed",

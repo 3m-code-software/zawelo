@@ -10,10 +10,11 @@
 - ✅ Next.js 16.4.6 + React 19.3 (App Router).
 - ✅ الصفحة الرئيسية `/` و`/ar` كاملة: هيرو 5 شرائح، شريط حجز، الغرف، الباقات، لماذا زاولو، الرحلات، المعرض، التقييمات، العروض، الموقع، النشرة، الفوتر.
 - ✅ 7 صفحات من روابط الهيدر: `/ar/rooms`, `/ar/trips`, `/ar/programs`, `/ar/offers`, `/ar/gallery`, `/ar/about`, `/ar/contact`.
+- ✅ 24 صفحة تفاصيل: 12 غرفة + 11 رحلة + برنامج `discover-egypt-3-days` (32 مسار عربي شغّال).
 - ✅ الـ CSS الأصلي والخطوط والصور والفيديو من الموقع المرجعي محفوظة محلياً (لا اعتماد على شبكة خارجية).
 - ✅ تفاعلات أساسية: القائمة الجانبية، الهيرو، عدّاد الليالي، فلاتر الرحلات، ساعة القاهرة، لايت بوكس المعرض، ويدجت التواصل.
 - ✅ بناء إنتاجي ناجح (`npm run build`) وصفر أخطاء hydration/console عند التشغيل.
-- ⏳ صفحات التفاصيل (12 غرفة + 11 رحلة + برنامج)، تعدد اللغات، والخلفية — المرحلة التالية.
+- ⏳ تعدد اللغات، صفحات الحجز/الحساب/السياسات، والخلفية — المرحلة التالية.
 
 ## التشغيل
 
@@ -36,18 +37,28 @@ npm start
 | `app/layout.js` | الـ root layout، الخطوط المتغيرة، البيانات الوصفية، تحميل الـ CSS والـ JS |
 | `app/page.js` + `app/ar/page.js` | الصفحة الرئيسية على `/` و`/ar` |
 | `app/ar/<route>/page.js` | صفحات الهيدر السبع |
+| `app/ar/<section>/<slug>/page.js` | صفحات التفاصيل الـ 24 |
 | `app/styles/*.css` | الـ CSS الأصلي المنسوخ من الموقع المرجعي (مع إعادة توجيه الخطوط إلى `/fonts`) |
-| `lib/home-markup.js`, `lib/pages/*.js` | markup الصفحات بعد تنظيفه واستبدال البراند — مولّد آلياً |
+| `lib/home-markup.js`, `lib/pages/**/*.js` | markup الصفحات بعد تنظيفه واستبدال البراند — مولّد آلياً |
 | `public/` | الصور، الفيديو، الخطوط، شارات البراند، `site.js` و`contact.js` |
-| `reference/home.html`, `reference/pages/*.html` | نسخ خام من الصفحات المرجعية للرجوع إليها |
+| `reference/home.html`, `reference/pages/**/*.html` | نسخ خام من الصفحات المرجعية للرجوع إليها |
 | `config/contact.json` | مصدر واحد لبيانات التواصل والعنوان والإحداثيات |
 | `tools/site_content.py` | قواعد استبدال البراند والبيانات (مشتركة بين أدوات البناء) |
 | `tools/fetch_reference.py` | تنزيل الصفحة الرئيسية وأصولها من الموقع المرجعي |
 | `tools/build_home.py` | توليد `lib/home-markup.js` و`app/styles` |
 | `tools/build_pages.py` | جلب صفحات الهيدر وأصولها وتوليد مساراتها |
+| `tools/build_details.py` | جلب صفحات التفاصيل وأصولها وتوليد مساراتها |
 | `tools/verify_contact.py` | فحص عدم بقاء بيانات مرجعية قديمة |
 
-> ملفات `lib/` و`app/styles/` و`public/contact.js` مولّدة؛ لا تعدّلها يدوياً. عدّل `config/contact.json` أو `tools/site_content.py` ثم شغّل `npm run build:home` و`npm run build:pages`.
+> ملفات `lib/` و`app/styles/` و`public/contact.js` مولّدة؛ لا تعدّلها يدوياً. عدّل `config/contact.json` أو `tools/site_content.py` ثم شغّل:
+>
+> ```powershell
+> npm run build:home
+> npm run build:pages
+> npm run build:details
+> npm run verify:contact
+> npm run build
+> ```
 
 ## مطابقة التصميم
 
