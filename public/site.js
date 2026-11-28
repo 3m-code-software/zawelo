@@ -636,10 +636,10 @@
     });
   });
 
-  /* Newsletter demo submit */
-  document.querySelectorAll('form').forEach((form) => {
-    if (!form.querySelector('input[type="email"]')) return;
-    if (form.classList.contains("bookbar")) return;
+  /* Newsletter demo submit — only the actual newsletter form, never booking or manage forms. */
+  document.querySelectorAll("form.news-form").forEach((form) => {
+    const input = form.querySelector('input[type="email"]');
+    if (!input) return;
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const input = form.querySelector('input[type="email"]');

@@ -563,7 +563,8 @@
           });
           const result = await response.json();
           if (response.ok) {
-            cancel.closest(".zwb-manage-card").replaceWith(card(result.booking));
+            box.innerHTML = "";
+            box.appendChild(card(result.booking));
           } else {
             cancel.disabled = false;
             box.textContent = result.error === "contact_hotel" ? L.whatsapp : (statusLabel(result.error) || L.error);
