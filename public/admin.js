@@ -25,12 +25,13 @@
         const response = await fetch("/api/admin/login", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ password: form.password.value }),
+          body: JSON.stringify({ email: form.email?.value || "", password: form.password.value }),
         });
-        if (!response.ok) throw new Error("bad password");
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "bad password");
         window.location.reload();
-      } catch {
-        error.textContent = "Incorrect password. Please try again.";
+      } catch (e) {
+        error.textContent = e.message === "forbidden" ? "This account is not authorized for admin access." : "Incorrect email or password.";
         button.disabled = false;
         button.textContent = original;
       }
@@ -44,6 +45,15 @@
   const search = document.getElementById("ad-search");
   const logout = document.getElementById("ad-logout");
   const refresh = document.getElementById("ad-refresh");
+  const actorBox = document.getElementById("ad-actor");
+  try {
+    const actor = root.dataset.actor ? JSON.parse(decodeURIComponent(root.dataset.actor)) : null;
+    if (actor && actorBox) {
+      actorBox.textContent = "";
+      actorBox.appendChild(el("strong", "", actor.fullName || actor.email || "Admin"));
+      actorBox.appendChild(el("span", "", `${actor.email || ""}${actor.role ? " · " + actor.role : ""}`));
+    }
+  } catch {}
   const stats = {
     total: document.getElementById("ad-stat-total"),
     pending: document.getElementById("ad-stat-pending"),

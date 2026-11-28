@@ -1,4 +1,4 @@
--- Zawelo booking schema. Safe to re-run; all statements are idempotent.
+-- Zawelo schema. Safe to re-run; all statements are idempotent.
 create extension if not exists pgcrypto;
 create extension if not exists btree_gist;
 
@@ -83,9 +83,71 @@ create trigger zawelo_bookings_updated_at
   before update on public.bookings
   for each row execute function public.zawelo_set_updated_at();
 
+-- ---------------------------------------------------------------------------
+-- Admin auth, profiles, invites, and audit logs (Phase 1).
+-- Admin users authenticate through Supabase Auth; app access uses service role.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.admin_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text not null unique,
+  full_name text not null default '',
+  phone text not null default '',
+  avatar_url text not null default '',
+  role text not null default 'admin' check (role in ('owner', 'admin', 'operator', 'viewer')),
+  is_active boolean not null default true,
+  last_login_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.admin_audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  actor_user_id uuid references auth.users(id) on delete set null,
+  actor_email text not null default '',
+  action text not null,
+  entity_type text not null default '',
+  entity_id text not null default '',
+  ip text not null default '',
+  user_agent text not null default '',
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.admin_team_invites (
+  id uuid primary key default gen_random_uuid(),
+  email text not null default '',
+  full_name text not null default '',
+  phone text not null default '',
+  role text not null default 'viewer' check (role in ('owner', 'admin', 'operator', 'viewer')),
+  token_hash text not null unique,
+  invited_by uuid references auth.users(id) on delete set null,
+  invited_by_email text not null default '',
+  expires_at timestamptz not null,
+  accepted_at timestamptz,
+  accepted_by uuid references auth.users(id) on delete set null,
+  telegram_chat_id text not null default '',
+  telegram_username text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists admin_profiles_role_idx on public.admin_profiles (role, is_active);
+create index if not exists admin_audit_logs_created_idx on public.admin_audit_logs (created_at desc);
+create index if not exists admin_audit_logs_actor_idx on public.admin_audit_logs (actor_user_id, created_at desc);
+create index if not exists admin_team_invites_token_idx on public.admin_team_invites (token_hash);
+create index if not exists admin_team_invites_accepted_idx on public.admin_team_invites (accepted_at, expires_at desc);
+
+drop trigger if exists zawelo_admin_profiles_updated_at on public.admin_profiles;
+create trigger zawelo_admin_profiles_updated_at
+  before update on public.admin_profiles
+  for each row execute function public.zawelo_set_updated_at();
+
 -- All access goes through Next.js route handlers using the service role key.
 -- No anon policies are granted on purpose: a visitor can only see their own
 -- booking after proving both the reference and the email address.
 alter table public.bookings enable row level security;
 alter table public.booking_trips enable row level security;
 alter table public.booking_events enable row level security;
+alter table public.admin_profiles enable row level security;
+alter table public.admin_audit_logs enable row level security;
+alter table public.admin_team_invites enable row level security;

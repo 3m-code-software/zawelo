@@ -1,14 +1,15 @@
 import Script from "next/script";
 
-import { isAdmin } from "../../lib/server/auth.js";
+import { getAdminSession } from "../../lib/server/auth.js";
 import "./admin.css";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  const authed = await isAdmin();
+  const actor = await getAdminSession();
+  const authed = !!actor;
   return (
-    <main id="admin-root" data-authed={authed ? "1" : "0"}>
+    <main id="admin-root" data-authed={authed ? "1" : "0"} data-actor={actor ? encodeURIComponent(JSON.stringify({ email: actor.email, fullName: actor.fullName, role: actor.role, source: actor.source })) : ""}>
       {authed ? (
         <div className="ad-shell">
           <aside className="ad-sidebar">
@@ -22,6 +23,7 @@ export default async function AdminPage() {
               <a className="ad-nav-item" href="/en" target="_blank" rel="noreferrer">View site</a>
             </nav>
             <div className="ad-sidebar-foot">
+              <div className="ad-actor" id="ad-actor"></div>
               <p className="ad-sidebar-hint">Tip: click a booking to view details and update its status.</p>
               <button type="button" id="ad-logout" className="ad-btn ad-btn-quiet ad-btn-full">Log out</button>
             </div>
@@ -80,12 +82,17 @@ export default async function AdminPage() {
             <p>Sign in to manage reservations, confirm bookings, and handle cancellations.</p>
             <form id="ad-login-form" className="ad-login-form">
               <label className="ad-field">
+                <span>Email</span>
+                <input type="email" name="email" autoComplete="username" placeholder="admin@zawelo.com" />
+              </label>
+              <label className="ad-field">
                 <span>Password</span>
-                <input type="password" name="password" autoComplete="current-password" placeholder="Enter admin password" required />
+                <input type="password" name="password" autoComplete="current-password" placeholder="Enter your password" required />
               </label>
               <button type="submit" className="ad-btn ad-btn-full">Sign in</button>
               <p id="ad-error" className="ad-error" role="alert" />
             </form>
+            <p className="ad-login-note">Use your Supabase admin account email. Legacy password-only login still works during migration if email is left empty.</p>
             <a href="/en" className="ad-link">← Back to website</a>
           </section>
         </div>

@@ -1,12 +1,12 @@
-import { isAdmin } from "../../../../../lib/server/auth.js";
+import { requireAdmin } from "../../../../../lib/server/auth.js";
 import { setBookingStatus } from "../../../../../lib/server/bookings.js";
+import { logAdminAction } from "../../../../../lib/server/admin.js";
 
 export const runtime = "nodejs";
 
 export async function PATCH(request, context) {
-  if (!(await isAdmin())) {
-    return Response.json({ error: "unauthorised" }, { status: 401 });
-  }
+  const { actor, error } = await requireAdmin(request, "operator");
+  if (error) return error;
   const { reference } = await context.params;
   let body;
   try {
@@ -20,5 +20,6 @@ export async function PATCH(request, context) {
     const status = result.error === "not_found" ? 404 : result.error === "invalid_status" ? 400 : 500;
     return Response.json({ error: result.error }, { status });
   }
+  await logAdminAction({ actor, action: "booking.update_status", entityType: "booking", entityId: reference, metadata: { status: body.status, hasNote: !!String(body.note || "").trim() }, request });
   return Response.json({ booking: result.booking });
 }

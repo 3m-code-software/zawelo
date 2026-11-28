@@ -38,6 +38,9 @@ button, input, select, textarea { font: inherit; }
 .ad-nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
 .ad-nav-item.is-active { background: rgba(194,80,43,.18); color: #fff; box-shadow: inset 0 0 0 1px rgba(194,80,43,.35); }
 .ad-sidebar-foot { margin-top: auto; display: grid; gap: 12px; }
+.ad-actor { padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); }
+.ad-actor strong { display: block; font-size: 14px; color: #fff; }
+.ad-actor span { display: block; font-size: 12px; color: rgba(255,255,255,.66); margin-top: 2px; word-break: break-word; }
 .ad-sidebar-hint { margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.05); color: rgba(255,255,255,.68); font-size: 12px; line-height: 1.6; }
 
 .ad-main { padding: 32px; max-width: 1600px; width: 100%; }
@@ -131,6 +134,7 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: rgba(19
 .ad-login p { color: var(--ad-mid); margin: 0 0 24px; }
 .ad-login-form { display: grid; gap: 16px; margin-bottom: 20px; }
 .ad-error { color: var(--ad-danger); font-size: 13px; font-weight: 600; min-height: 1.4em; margin: 0; }
+.ad-login-note { margin: 0; font-size: 12px; color: var(--ad-muted); line-height: 1.6; }
 
 @media (max-width: 1100px) { .ad-details { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width: 900px) {
