@@ -46,14 +46,23 @@
   const logout = document.getElementById("ad-logout");
   const refresh = document.getElementById("ad-refresh");
   const actorBox = document.getElementById("ad-actor");
+  let actor = null;
   try {
-    const actor = root.dataset.actor ? JSON.parse(decodeURIComponent(root.dataset.actor)) : null;
+    actor = root.dataset.actor ? JSON.parse(decodeURIComponent(root.dataset.actor)) : null;
     if (actor && actorBox) {
       actorBox.textContent = "";
       actorBox.appendChild(el("strong", "", actor.fullName || actor.email || "Admin"));
       actorBox.appendChild(el("span", "", `${actor.email || ""}${actor.role ? " · " + actor.role : ""}`));
     }
   } catch {}
+  const roleRank = { viewer: 1, operator: 2, admin: 3, owner: 4 };
+  const can = (required) => (roleRank[actor?.role] || 0) >= (roleRank[required] || 99);
+  const tabs = Array.from(document.querySelectorAll("[data-ad-tab]"));
+  const views = Array.from(document.querySelectorAll("[data-ad-view]"));
+  tabs.forEach((t) => {
+    const name = t.dataset.adTab;
+    if ((name === "audit" || name === "team") && !can("admin")) t.hidden = true;
+  });
   const stats = {
     total: document.getElementById("ad-stat-total"),
     pending: document.getElementById("ad-stat-pending"),
@@ -230,6 +239,7 @@
     }
 
     const actions = el("div", "ad-actions");
+    if (can("operator")) {
     const select = el("select");
     select.setAttribute("aria-label", `Status for ${booking.reference}`);
     ["pending", "confirmed", "cancelled", "rejected"].forEach((status) => {
@@ -278,6 +288,11 @@
     });
     [select, note].forEach((n) => n.addEventListener("click", (e) => e.stopPropagation()));
     actions.append(select, note, save, saved);
+    } else {
+      const hint = el("div","ad-note-box");
+      hint.textContent = "You have read-only access to bookings.";
+      actions.appendChild(hint);
+    }
     body.appendChild(actions);
 
     head.addEventListener("click", () => {
@@ -347,9 +362,8 @@
   }
 
   // Tabs
-  const tabs = Array.from(document.querySelectorAll("[data-ad-tab]"));
-  const views = Array.from(document.querySelectorAll("[data-ad-view]"));
   const showTab = async (name) => {
+    if ((name === "audit" || name === "team") && !can("admin")) name = "bookings";
     tabs.forEach(t => t.classList.toggle("is-active", t.dataset.adTab === name));
     views.forEach(v => v.hidden = v.dataset.adView !== name);
     if (name === "audit") await loadAudit();
