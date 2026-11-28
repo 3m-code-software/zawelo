@@ -121,8 +121,10 @@
       const value = Math.round((new Date(state.checkOut + "T00:00:00Z") - new Date(state.checkIn + "T00:00:00Z")) / 86400000);
       return Math.min(30, Math.max(0, value));
     };
-    const tripTotal = () => state.trips.reduce((sum, trip) => sum + (tripsBySlug[trip.slug]?.price || 0) * trip.persons, 0);
-    const total = () => (state.room ? (roomsBySlug[state.room]?.price || 0) * nights() : 0) + tripTotal();
+    const tripLineTotal = (trip) => (tripsBySlug[trip.slug]?.price || 0) * int(trip.persons, 1, 1, 12);
+    const tripTotal = () => state.trips.reduce((sum, trip) => sum + tripLineTotal(trip), 0);
+    const roomTotal = () => (state.room ? (roomsBySlug[state.room]?.price || 0) * nights() : 0);
+    const total = () => roomTotal() + tripTotal();
 
     function syncSummary() {
       let box = aside.querySelector(".zwb-sum");
@@ -132,11 +134,21 @@
         aside.prepend(box);
       }
       const lines = [];
-      if (state.room) lines.push(`<div><span>${esc(L.roomSelected)}</span><b>${esc(roomsBySlug[state.room]?.name || state.room)}</b></div>`);
-      else lines.push(`<div><span>${esc(L.room)}</span><b>${esc(L.noRoom)}</b></div>`);
+      if (state.room) {
+        const r = roomsBySlug[state.room];
+        lines.push(`<div><span>${esc(L.roomSelected)}</span><b>${esc(r?.name || state.room)}</b></div>`);
+        if (nights() > 0) lines.push(`<div class="zwb-sum-sub"><span>${nights()} ${esc(L.nights)} × ${money(r?.price || 0)}</span><b>${esc(money(roomTotal()))}</b></div>`);
+      } else {
+        lines.push(`<div><span>${esc(L.room)}</span><b>${esc(L.noRoom)}</b></div>`);
+      }
       lines.push(`<div><span>${esc(L.dates)}</span><b>${esc(state.checkIn || "—")} → ${esc(state.checkOut || state.trips[0]?.date || "—")}</b></div>`);
       if (state.trips.length) {
-        lines.push(`<div><span>${esc(L.trips)}</span><b>${state.trips.map((trip) => esc(tripsBySlug[trip.slug]?.name || trip.slug)).join(", ")}</b></div>`);
+        lines.push(`<div class="zwb-sum-head"><span>${esc(L.trips)}</span><b>${state.trips.length}</b></div>`);
+        state.trips.forEach((trip) => {
+          const t = tripsBySlug[trip.slug];
+          if (!t) return;
+          lines.push(`<div class="zwb-sum-sub"><span>${esc(t.name)} × ${int(trip.persons, 1, 1, 12)}</span><b>${esc(money(tripLineTotal(trip)))}</b></div>`);
+        });
       }
       lines.push(`<div class="zwb-sum-total"><span>${esc(L.total)}</span><b>${esc(money(total()))}</b></div>`);
       lines.push(`<p>${esc(L.noPrepay)}</p>`);
@@ -231,7 +243,7 @@
         </button>`;
       const options = skip + rooms.map((room) => `
         <button type="button" class="zwb-choice${room.slug === state.room ? " is-on" : ""}" data-room="${esc(room.slug)}">
-          ${room.slug ? `<img src="/uploads/${esc(room.slug.split("/")[1])}/01.jpg?w=320" alt="" loading="lazy" decoding="async"/>` : ""}
+          <img src="/uploads/rooms/${esc(room.slug.split("/")[1])}/01.jpg" alt="${esc(room.name)}" loading="lazy" decoding="async" onerror="this.style.display='none'"/>
           <span class="zwb-choice-body"><b>${esc(room.name)}</b><small>${money(room.price)} ${esc(L.perNight)}</small></span>
           <span class="zwb-check" aria-hidden="true"></span>
         </button>`).join("");
@@ -258,19 +270,22 @@
       const selected = Object.fromEntries(state.trips.map((trip) => [trip.slug, trip]));
       const options = trips.map((trip) => {
         const picked = selected[trip.slug];
+        const persons = picked?.persons || state.adults;
         return `
           <label class="zwb-trip${picked ? " is-on" : ""}">
             <input type="checkbox" data-trip="${esc(trip.slug)}"${picked ? " checked" : ""}/>
             <span class="zwb-trip-name"><b>${esc(trip.name)}</b><small>${money(trip.price)} ${esc(L.perPerson)}</small></span>
             <span class="zwb-trip-fields"${picked ? "" : " hidden"}>
               <input type="date" aria-label="${esc(L.tripDate)}" data-trip-date="${esc(trip.slug)}" value="${esc(picked?.date || state.checkIn || "")}"/>
-              <input type="number" min="1" max="12" aria-label="${esc(L.persons)}" data-trip-persons="${esc(trip.slug)}" value="${picked?.persons || state.adults}"/>
+              <input type="number" min="1" max="12" aria-label="${esc(L.persons)}" data-trip-persons="${esc(trip.slug)}" value="${persons}"/>
+              <span class="zwb-trip-line" data-trip-line="${esc(trip.slug)}">${esc(money(trip.price * persons))}</span>
             </span>
           </label>`;
       }).join("");
       main.innerHTML = `
         <section class="bf-panel">
           <h2 class="h3">${esc(L.trips)}</h2>
+          <p class="zwb-note">${esc(L.skipTrips || "")}</p>
           <div class="zwb-list">${options}</div>
           <div class="bf-actions zwb-actions">
             <button type="button" class="btn btn-quiet" data-back>${esc(L.back)}</button>
@@ -278,20 +293,37 @@
           </div>
           <p class="zwb-error" id="zwb-step-error" role="alert"></p>
         </section>`;
+
+      const readTrips = () => {
+        state.trips = [...main.querySelectorAll("[data-trip]:checked")].map((checkbox) => {
+          const slug = checkbox.dataset.trip;
+          const persons = int(main.querySelector(`[data-trip-persons="${slug}"]`)?.value, state.adults, 1, 12);
+          const line = main.querySelector(`[data-trip-line="${slug}"]`);
+          if (line) line.textContent = money((tripsBySlug[slug]?.price || 0) * persons);
+          return {
+            slug,
+            date: main.querySelector(`[data-trip-date="${slug}"]`)?.value || state.checkIn,
+            persons,
+          };
+        });
+        syncSummary();
+      };
+
       main.querySelectorAll("[data-trip]").forEach((checkbox) => {
         checkbox.addEventListener("change", () => {
           const label = checkbox.closest(".zwb-trip");
           label.classList.toggle("is-on", checkbox.checked);
           label.querySelector(".zwb-trip-fields").hidden = !checkbox.checked;
+          readTrips();
         });
       });
+      main.querySelectorAll("[data-trip-persons], [data-trip-date]").forEach((input) => {
+        input.addEventListener("input", readTrips);
+        input.addEventListener("change", readTrips);
+      });
+
       wireNav(3, () => {
-        state.trips = [...main.querySelectorAll("[data-trip]:checked")].map((checkbox) => ({
-          slug: checkbox.dataset.trip,
-          date: main.querySelector(`[data-trip-date="${checkbox.dataset.trip}"]`)?.value || state.checkIn,
-          persons: int(main.querySelector(`[data-trip-persons="${checkbox.dataset.trip}"]`)?.value, state.adults, 1, 12),
-        }));
-        syncSummary();
+        readTrips();
         const error = main.querySelector("#zwb-step-error");
         if (!state.room && !state.trips.length) {
           if (error) error.textContent = L.invalid || L.error;
@@ -300,6 +332,7 @@
         if (error) error.textContent = "";
         return true;
       });
+      readTrips();
     }
 
     function countryOptions() {

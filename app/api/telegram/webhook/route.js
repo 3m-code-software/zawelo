@@ -4,6 +4,8 @@ import {
   bookingKeyboard,
   bookingText,
   editTelegramMessage,
+  getTelegramAdmin,
+  hasTelegramRole,
   isTelegramChatAllowed,
   sendTelegram,
   telegramConfig,
@@ -46,14 +48,15 @@ async function sendBooking(chatId, reference, prefix = "Booking") {
   });
 }
 
-async function handleStatus(chatId, reference, status, messageId, callbackId) {
+async function handleStatus(chatId, actor, reference, status, messageId, callbackId) {
   const current = await getBooking(reference);
   if (current.error) {
     if (callbackId) await answerTelegramCallback(callbackId, "Booking not found");
     else await sendTelegram(chatId, "Booking not found.");
     return;
   }
-  const result = await setBookingStatus(reference, status, current.raw?.admin_note || "", `updated to ${status} via telegram`);
+  const actorLabel = actor ? `${actor.role}:${actor.chatId}` : String(chatId);
+  const result = await setBookingStatus(reference, status, current.raw?.admin_note || "", `updated to ${status} via telegram (${actorLabel})`);
   if (result.error) {
     if (callbackId) await answerTelegramCallback(callbackId, "Error");
     await sendTelegram(chatId, `Could not update ${reference}: ${result.error}`);
@@ -82,7 +85,8 @@ export async function POST(request) {
   const cb = update.callback_query;
   const chatId = String(msg?.chat?.id || cb?.message?.chat?.id || "");
   const text = msg?.text || "";
-  if (!isTelegramChatAllowed(chatId)) {
+  const actor = getTelegramAdmin(chatId);
+  if (!actor) {
     if (cb?.id) await answerTelegramCallback(cb.id, "Not authorized");
     return new Response("ok", { status: 200 });
   }
@@ -92,7 +96,11 @@ export async function POST(request) {
     const statusMap = { confirm: "confirmed", reject: "rejected", cancel: "cancelled", pending: "pending" };
     const status = statusMap[action];
     if (status && reference) {
-      await handleStatus(chatId, reference, status, cb.message?.message_id, cb.id);
+      if (!hasTelegramRole(chatId, "operator")) {
+        await answerTelegramCallback(cb.id, "View-only role");
+        return new Response("ok", { status: 200 });
+      }
+      await handleStatus(chatId, actor, reference, status, cb.message?.message_id, cb.id);
     } else {
       await answerTelegramCallback(cb.id, "Unknown action");
     }
@@ -105,9 +113,14 @@ export async function POST(request) {
   const pendingNote = pendingNotes.get(chatId);
   if (pendingNote && pendingNote.expires > Date.now() && !cmd.startsWith("/")) {
     pendingNotes.delete(chatId);
+    if (!hasTelegramRole(chatId, "operator")) {
+      await sendTelegram(chatId, "View-only role: cannot save notes.");
+      return new Response("ok", { status: 200 });
+    }
     const current = await getBooking(pendingNote.reference);
     if (current.error) { await sendTelegram(chatId, "Booking not found."); return new Response("ok", { status: 200 }); }
-    const result = await setBookingStatus(pendingNote.reference, current.raw.status, text, "note updated via telegram");
+    const actorLabel = `${actor.role}:${actor.chatId}`;
+    const result = await setBookingStatus(pendingNote.reference, current.raw.status, text, `note updated via telegram (${actorLabel})`);
     if (result.error) await sendTelegram(chatId, `Could not save note: ${result.error}`);
     else await sendTelegram(chatId, bookingText(result.raw, "note updated"), { reply_markup: bookingKeyboard(result.booking.reference, result.booking.status) });
     return new Response("ok", { status: 200 });
@@ -115,14 +128,14 @@ export async function POST(request) {
 
   if (cmd === "/start" || cmd === "/help") {
     await sendTelegram(chatId, [
-      "Zawelo admin bot",
+      `Zawelo admin bot (${actor.role})`,
       "/pending — latest pending bookings",
       "/latest — latest bookings",
       "/booking ZW-XXXXXX — show booking",
-      "/confirm ZW-XXXXXX — confirm",
-      "/reject ZW-XXXXXX — reject",
-      "/cancel ZW-XXXXXX — cancel",
-      "/note ZW-XXXXXX — then send note text",
+      "/confirm ZW-XXXXXX — confirm (operator/admin)",
+      "/reject ZW-XXXXXX — reject (operator/admin)",
+      "/cancel ZW-XXXXXX — cancel (operator/admin)",
+      "/note ZW-XXXXXX — then send note text (operator/admin)",
     ].join("\n"));
   } else if (cmd === "/pending" || cmd === "/latest") {
     const status = cmd === "/pending" ? "pending" : undefined;
@@ -145,9 +158,13 @@ export async function POST(request) {
       return new Response("ok", { status: 200 });
     }
     if (cmd === "/booking") await sendBooking(chatId, ref);
-    if (cmd === "/confirm") await handleStatus(chatId, ref, "confirmed");
-    if (cmd === "/reject") await handleStatus(chatId, ref, "rejected");
-    if (cmd === "/cancel") await handleStatus(chatId, ref, "cancelled");
+    if (["/confirm", "/reject", "/cancel", "/note"].includes(cmd) && !hasTelegramRole(chatId, "operator")) {
+      await sendTelegram(chatId, "View-only role: you can view bookings but cannot change status or notes.");
+      return new Response("ok", { status: 200 });
+    }
+    if (cmd === "/confirm") await handleStatus(chatId, actor, ref, "confirmed");
+    if (cmd === "/reject") await handleStatus(chatId, actor, ref, "rejected");
+    if (cmd === "/cancel") await handleStatus(chatId, actor, ref, "cancelled");
     if (cmd === "/note") {
       const current = await getBooking(ref);
       if (current.error) await sendTelegram(chatId, "Booking not found.");

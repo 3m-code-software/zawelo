@@ -18,7 +18,9 @@
       event.preventDefault();
       error.textContent = "";
       const button = form.querySelector("button");
+      const original = button.textContent;
       button.disabled = true;
+      button.textContent = "Signing in...";
       try {
         const response = await fetch("/api/admin/login", {
           method: "POST",
@@ -30,6 +32,7 @@
       } catch {
         error.textContent = "Incorrect password. Please try again.";
         button.disabled = false;
+        button.textContent = original;
       }
     });
     return;
@@ -38,52 +41,114 @@
   const list = document.getElementById("ad-list");
   const count = document.getElementById("ad-count");
   const filter = document.getElementById("ad-filter");
+  const search = document.getElementById("ad-search");
   const logout = document.getElementById("ad-logout");
+  const refresh = document.getElementById("ad-refresh");
+  const stats = {
+    total: document.getElementById("ad-stat-total"),
+    pending: document.getElementById("ad-stat-pending"),
+    confirmed: document.getElementById("ad-stat-confirmed"),
+    closed: document.getElementById("ad-stat-closed"),
+  };
+
+  let allBookings = [];
+  let visible = [];
+
+  const fmtDate = (value) => {
+    if (!value) return "—";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return String(value);
+    return d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  };
 
   const dateText = (booking) => {
     if (booking.kind === "trip") return booking.tripDate || "—";
     return `${booking.checkIn || "—"} → ${booking.checkOut || "—"} · ${booking.nights} nights`;
   };
 
-  const row = (booking) => {
-    const wrap = el("article", "ad-row");
-    const top = el("div", "ad-row-top");
-    const heading = el("div");
-    heading.appendChild(el("span", "ad-ref", booking.reference));
-    heading.appendChild(el("span", "ad-badge " + booking.status, booking.status));
-    top.appendChild(heading);
-    top.appendChild(el("time", "ad-meta", new Date(booking.createdAt).toLocaleString()));
-    wrap.appendChild(top);
+  const itemLabel = (slug) => String(slug || "").replace(/^rooms\//, "Room: ").replace(/^trips\//, "Trip: ");
 
-    const meta = el("div", "ad-meta");
-    meta.appendChild(el("span", "", `${booking.guestName} · ${booking.guestEmail}`));
-    meta.appendChild(el("span", "", `+${booking.countryCode || ""} ${booking.guestPhone}`));
-    meta.appendChild(el("span", "", booking.slug.replace(/^rooms\//, "Room ").replace(/^trips\//, "Trip ")));
-    meta.appendChild(el("span", "", `${booking.adults} adults · ${booking.children} children`));
-    meta.appendChild(el("span", "", dateText(booking)));
-    meta.appendChild(el("span", "", `${booking.total} ${booking.currency}`));
-    wrap.appendChild(meta);
+  const detail = (label, valueNode) => {
+    const wrap = el("div", "ad-detail");
+    wrap.appendChild(el("span", "ad-detail-label", label));
+    const v = el("div", "ad-detail-value");
+    if (valueNode instanceof Node) v.appendChild(valueNode);
+    else v.textContent = valueNode == null || valueNode === "" ? "—" : String(valueNode);
+    wrap.appendChild(v);
+    return wrap;
+  };
+
+  const setStats = (bookings) => {
+    const pending = bookings.filter((b) => b.status === "pending").length;
+    const confirmed = bookings.filter((b) => b.status === "confirmed").length;
+    const closed = bookings.filter((b) => b.status === "cancelled" || b.status === "rejected").length;
+    stats.total.textContent = String(bookings.length);
+    stats.pending.textContent = String(pending);
+    stats.confirmed.textContent = String(confirmed);
+    stats.closed.textContent = String(closed);
+  };
+
+  const row = (booking) => {
+    const wrap = el("article", "ad-booking");
+    wrap.dataset.ref = booking.reference;
+
+    const head = el("div", "ad-booking-head");
+    const main = el("div", "ad-booking-main");
+    const refLine = el("div", "ad-ref-line");
+    refLine.appendChild(el("span", "ad-ref", booking.reference));
+    refLine.appendChild(el("span", "ad-badge " + booking.status, booking.status));
+    main.appendChild(refLine);
+    main.appendChild(el("p", "ad-guest", booking.guestName || "Guest"));
+    main.appendChild(el("p", "ad-sub", `${itemLabel(booking.slug)} · ${dateText(booking)}`));
+    head.appendChild(main);
+
+    const right = el("div", "ad-booking-right");
+    right.appendChild(el("div", "ad-price", `${booking.total} ${booking.currency}`));
+    right.appendChild(el("div", "ad-date", fmtDate(booking.createdAt)));
+    head.appendChild(right);
+    wrap.appendChild(head);
+
+    const body = el("div", "ad-booking-body");
+    body.hidden = true;
+
+    const details = el("div", "ad-details");
+    details.appendChild(detail("Guest", booking.guestName));
+    const emailLink = el("a", "", booking.guestEmail);
+    emailLink.href = `mailto:${booking.guestEmail}`;
+    details.appendChild(detail("Email", emailLink));
+    const phoneText = `+${booking.countryCode || ""} ${booking.guestPhone || ""}`.trim();
+    const phoneLink = el("a", "", phoneText);
+    phoneLink.href = `https://wa.me/${String(booking.countryCode || "")}${String(booking.guestPhone || "").replace(/\D/g, "")}`;
+    phoneLink.target = "_blank";
+    phoneLink.rel = "noreferrer";
+    details.appendChild(detail("Phone / WhatsApp", phoneLink));
+    details.appendChild(detail("Guests", `${booking.adults} adults · ${booking.children} children`));
+    details.appendChild(detail("Item", itemLabel(booking.slug)));
+    details.appendChild(detail("Dates", dateText(booking)));
+    details.appendChild(detail("Total", `${booking.total} ${booking.currency}`));
+    details.appendChild(detail("Locale", booking.locale || "—"));
+    body.appendChild(details);
 
     if (booking.trips?.length) {
-      const trips = el("p", "ad-detail");
-      trips.appendChild(el("b", "", "Added trips: "));
-      trips.appendChild(document.createTextNode(
-        booking.trips.map((trip) => `${trip.slug.replace("trips/", "")} (${trip.date || "-"}, ${trip.persons}×)`).join(", ")
+      const box = el("div", "ad-note-box");
+      box.appendChild(el("strong", "", "Added trips: "));
+      box.appendChild(document.createTextNode(
+        booking.trips.map((t) => `${String(t.slug).replace("trips/", "")} (${t.date || "-"}, ${t.persons}×)`).join(", ")
       ));
-      wrap.appendChild(trips);
+      body.appendChild(box);
     }
     if (booking.requests) {
-      const requests = el("p", "ad-detail");
-      requests.appendChild(el("b", "", "Guest requests: "));
-      requests.appendChild(document.createTextNode(booking.requests));
-      wrap.appendChild(requests);
+      const box = el("div", "ad-note-box");
+      box.appendChild(el("strong", "", "Guest request: "));
+      box.appendChild(document.createTextNode(booking.requests));
+      body.appendChild(box);
     }
 
     const actions = el("div", "ad-actions");
     const select = el("select");
     select.setAttribute("aria-label", `Status for ${booking.reference}`);
     ["pending", "confirmed", "cancelled", "rejected"].forEach((status) => {
-      const option = el("option", "", status);
+      const option = el("option", "", status[0].toUpperCase() + status.slice(1));
       option.value = status;
       if (status === booking.status) option.selected = true;
       select.appendChild(option);
@@ -94,11 +159,13 @@
     note.placeholder = "Internal note (optional)";
     note.value = booking.adminNote || "";
     note.setAttribute("aria-label", `Note for ${booking.reference}`);
-    const save = el("button", "ad-btn", "Save");
+    const save = el("button", "ad-btn", "Save changes");
     save.type = "button";
     const saved = el("span", "ad-saved");
-    save.addEventListener("click", async () => {
+    save.addEventListener("click", async (e) => {
+      e.stopPropagation();
       saved.textContent = "";
+      saved.className = "ad-saved";
       save.disabled = true;
       try {
         const response = await fetch(`/api/admin/bookings/${encodeURIComponent(booking.reference)}`, {
@@ -107,49 +174,78 @@
           body: JSON.stringify({ status: select.value, note: note.value }),
         });
         if (!response.ok) throw new Error("save failed");
+        const payload = await response.json().catch(() => ({}));
+        const updated = payload.booking || { ...booking, status: select.value, adminNote: note.value };
+        allBookings = allBookings.map((b) => (b.reference === booking.reference ? { ...b, ...updated } : b));
         saved.textContent = "Saved";
-        const statusBadge = wrap.querySelector(".ad-badge");
-        statusBadge.textContent = select.value;
-        statusBadge.className = "ad-badge " + select.value;
+        render();
+        const newRow = list.querySelector(`[data-ref="${booking.reference}"]`);
+        const newBody = newRow?.querySelector(".ad-booking-body");
+        if (newBody) newBody.hidden = false;
       } catch {
-        saved.textContent = "Could not save";
+        saved.textContent = "Save failed";
+        saved.classList.add("is-error");
       } finally {
         save.disabled = false;
       }
     });
+    [select, note].forEach((n) => n.addEventListener("click", (e) => e.stopPropagation()));
     actions.append(select, note, save, saved);
-    wrap.appendChild(actions);
+    body.appendChild(actions);
+
+    head.addEventListener("click", () => { body.hidden = !body.hidden; });
+    wrap.append(head, body);
     return wrap;
   };
 
+  function applyFilters() {
+    const q = String(search?.value || "").trim().toLowerCase();
+    const status = String(filter?.value || "");
+    visible = allBookings.filter((b) => {
+      if (status && b.status !== status) return false;
+      if (!q) return true;
+      const hay = [b.reference, b.guestName, b.guestEmail, b.guestPhone, b.slug, b.status, b.checkIn, b.checkOut, b.tripDate, b.requests, b.adminNote]
+        .filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function render() {
+    applyFilters();
+    setStats(allBookings);
+    list.textContent = "";
+    count.textContent = `${visible.length} booking${visible.length === 1 ? "" : "s"}${allBookings.length !== visible.length ? ` of ${allBookings.length}` : ""}`;
+    if (!visible.length) {
+      list.appendChild(el("div", "ad-empty", allBookings.length ? "No bookings match your filters." : "No bookings yet."));
+      return;
+    }
+    visible.forEach((booking) => list.appendChild(row(booking)));
+  }
+
   async function load() {
     list.setAttribute("aria-busy", "true");
-    list.textContent = "Loading…";
+    list.textContent = "";
+    list.appendChild(el("div", "ad-loading", "Loading bookings…"));
+    refresh && (refresh.disabled = true);
     try {
-      const response = await fetch("/api/admin/bookings?status=" + encodeURIComponent(filter.value), {
-        cache: "no-store",
-      });
-      if (response.status === 401) {
-        window.location.reload();
-        return;
-      }
+      const response = await fetch("/api/admin/bookings", { cache: "no-store" });
+      if (response.status === 401) { window.location.reload(); return; }
       if (!response.ok) throw new Error("load failed");
       const { bookings } = await response.json();
-      list.textContent = "";
-      count.textContent = `${bookings.length} booking${bookings.length === 1 ? "" : "s"}`;
-      if (!bookings.length) {
-        list.appendChild(el("p", "ad-empty", "No bookings in this view yet."));
-        return;
-      }
-      bookings.forEach((booking) => list.appendChild(row(booking)));
+      allBookings = Array.isArray(bookings) ? bookings : [];
+      render();
     } catch {
-      list.textContent = "Could not load bookings. Please refresh.";
+      list.textContent = "";
+      list.appendChild(el("div", "ad-empty", "Could not load bookings. Please refresh."));
     } finally {
       list.removeAttribute("aria-busy");
+      refresh && (refresh.disabled = false);
     }
   }
 
-  filter?.addEventListener("change", load);
+  filter?.addEventListener("change", render);
+  search?.addEventListener("input", render);
+  refresh?.addEventListener("click", load);
   logout?.addEventListener("click", async () => {
     await fetch("/api/admin/logout", { method: "POST" });
     window.location.reload();

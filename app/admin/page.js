@@ -10,50 +10,84 @@ export default async function AdminPage() {
   return (
     <main id="admin-root" data-authed={authed ? "1" : "0"}>
       {authed ? (
-        <>
-          <header className="ad-head">
-            <div>
+        <div className="ad-shell">
+          <aside className="ad-sidebar">
+            <div className="ad-brand">
               <span className="ad-eyebrow">Zawelo</span>
-              <h1>Reservations</h1>
-              <p>Review requests, confirm stays and follow cancellations.</p>
+              <strong>Reservations</strong>
+              <p>Admin dashboard</p>
             </div>
-            <div className="ad-head-actions">
-              <a href="/en" className="ad-link">View site</a>
-              <button type="button" id="ad-logout" className="ad-btn ad-btn-quiet">Log out</button>
+            <nav className="ad-nav" aria-label="Dashboard">
+              <span className="ad-nav-item is-active">Bookings</span>
+              <a className="ad-nav-item" href="/en" target="_blank" rel="noreferrer">View site</a>
+            </nav>
+            <div className="ad-sidebar-foot">
+              <button type="button" id="ad-logout" className="ad-btn ad-btn-quiet ad-btn-full">Log out</button>
             </div>
-          </header>
-          <section className="ad-card">
-            <div className="ad-toolbar">
-              <label>
-                Status
-                <select id="ad-filter">
-                  <option value="">All</option>
-                  <option value="pending">Pending</option>
-                  <option value="confirmed">Confirmed</option>
-                  <option value="cancelled">Cancelled</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-              </label>
-              <span id="ad-count" className="ad-count" aria-live="polite" />
+          </aside>
+
+          <section className="ad-main">
+            <header className="ad-head">
+              <div>
+                <span className="ad-eyebrow">Dashboard</span>
+                <h1>Bookings</h1>
+                <p>Review requests, confirm stays, and manage cancellations.</p>
+              </div>
+              <div className="ad-head-actions">
+                <button type="button" id="ad-refresh" className="ad-btn ad-btn-quiet">Refresh</button>
+              </div>
+            </header>
+
+            <div className="ad-stats" aria-label="Booking stats">
+              <div className="ad-stat"><span className="ad-stat-label">Total</span><strong id="ad-stat-total">0</strong></div>
+              <div className="ad-stat is-pending"><span className="ad-stat-label">Pending</span><strong id="ad-stat-pending">0</strong></div>
+              <div className="ad-stat is-confirmed"><span className="ad-stat-label">Confirmed</span><strong id="ad-stat-confirmed">0</strong></div>
+              <div className="ad-stat is-cancelled"><span className="ad-stat-label">Cancelled / Rejected</span><strong id="ad-stat-closed">0</strong></div>
             </div>
-            <div id="ad-list" className="ad-list" aria-busy="true">Loading…</div>
+
+            <section className="ad-card">
+              <div className="ad-toolbar">
+                <div className="ad-toolbar-left">
+                  <label className="ad-field">
+                    <span>Status</span>
+                    <select id="ad-filter">
+                      <option value="">All bookings</option>
+                      <option value="pending">Pending</option>
+                      <option value="confirmed">Confirmed</option>
+                      <option value="cancelled">Cancelled</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
+                  </label>
+                  <label className="ad-field ad-field-grow">
+                    <span>Search</span>
+                    <input id="ad-search" type="search" placeholder="Reference, guest, email, room..." autoComplete="off" />
+                  </label>
+                </div>
+                <span id="ad-count" className="ad-count" aria-live="polite" />
+              </div>
+              <div id="ad-list" className="ad-list" aria-busy="true">
+                <div className="ad-loading">Loading bookings…</div>
+              </div>
+            </section>
           </section>
-        </>
+        </div>
       ) : (
-        <section className="ad-login">
-          <span className="ad-eyebrow">Zawelo</span>
-          <h1>Reservations login</h1>
-          <p>This area is for the Zawelo reservations team.</p>
-          <form id="ad-login-form">
-            <label>
-              Password
-              <input type="password" name="password" autoComplete="current-password" required />
-            </label>
-            <button type="submit" className="ad-btn">Log in</button>
-            <p id="ad-error" className="ad-error" role="alert" />
-          </form>
-          <a href="/en" className="ad-link">Back to the site</a>
-        </section>
+        <div className="ad-login-wrap">
+          <section className="ad-login">
+            <span className="ad-eyebrow">Zawelo</span>
+            <h1>Admin Login</h1>
+            <p>Sign in to manage reservations, confirm bookings, and handle cancellations.</p>
+            <form id="ad-login-form" className="ad-login-form">
+              <label className="ad-field">
+                <span>Password</span>
+                <input type="password" name="password" autoComplete="current-password" placeholder="Enter admin password" required />
+              </label>
+              <button type="submit" className="ad-btn ad-btn-full">Sign in</button>
+              <p id="ad-error" className="ad-error" role="alert" />
+            </form>
+            <a href="/en" className="ad-link">← Back to website</a>
+          </section>
+        </div>
       )}
       <Script src="/admin.js" strategy="afterInteractive" />
     </main>

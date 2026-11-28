@@ -169,7 +169,7 @@ npm run db:migrate
 1. **إشعارات**: أي حجز جديد/إلغاء/تغيير حالة يوصل رسالة للفريق.
 2. **تحكم أدمن تفاعلي** عبر webhook: أزرار تأكيد/رفض/إلغاء/إرجاع لمعلق، وأوامر `/pending`, `/latest`, `/booking ZW-XXXXXX`, `/confirm|/reject|/cancel ZW-XXXXXX`, `/note ZW-XXXXXX`.
 
-الأمان: endpoint `/api/telegram/webhook` بيتحقق من `TELEGRAM_WEBHOOK_SECRET` في header `x-telegram-bot-api-secret-token`، ويقبل فقط chat IDs الموجودة في `TELEGRAM_ADMIN_CHAT_IDS` (أو `TELEGRAM_ADMIN_CHAT_ID`). تحديثات Telegram المكررة (`update_id`) يتم تجاهلها (idempotency). تغيير الحالة يعيد استخدام نفس منطق `setBookingStatus` المستخدم من لوحة الأدمن.
+الأمان: endpoint `/api/telegram/webhook` بيتحقق من `TELEGRAM_WEBHOOK_SECRET` في header `x-telegram-bot-api-secret-token`، ويقبل فقط chat IDs المصرح بها. الصلاحيات تدعم أدوار: `admin` و`operator` (تعديل حالة/ملاحظة) و`viewer` (عرض فقط) عبر `TELEGRAM_ADMIN_ROLES="id:admin,id:viewer"`. لو `TELEGRAM_ADMIN_ROLES` مش موجود، النظام يرجع لـ `TELEGRAM_ADMIN_CHAT_IDS` ويعتبر أول ID أدمن والباقي operators. تحديثات Telegram المكررة (`update_id`) يتم تجاهلها (idempotency). تغيير الحالة يعيد استخدام نفس منطق `setBookingStatus` المستخدم من لوحة الأدمن.
 
 متغيرات مطلوبة للبوت التفاعلي:
 
@@ -177,6 +177,8 @@ npm run db:migrate
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_ADMIN_CHAT_ID=
 TELEGRAM_ADMIN_CHAT_IDS=6159788913
+# اختياري: أدوار متعددة. viewer = عرض فقط، operator/admin = تعديل.
+TELEGRAM_ADMIN_ROLES=6159788913:admin,123456789:viewer
 TELEGRAM_WEBHOOK_SECRET=<random-secret>
 ```
 
