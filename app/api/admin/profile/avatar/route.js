@@ -11,7 +11,6 @@ export async function POST(request) {
   if (limited) return limited;
   const { actor, error } = await requireAdmin(request, "viewer");
   if (error) return error;
-  if (actor.source === "legacy") return Response.json({ error: "legacy_session_readonly" }, { status: 400 });
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");

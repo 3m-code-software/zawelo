@@ -25,7 +25,6 @@ export async function PATCH(request) {
   try { body = await request.json(); } catch { return Response.json({ error: "invalid_json" }, { status: 400 }); }
   const parsed = adminProfilePatchSchema.safeParse(body);
   if (!parsed.success) return Response.json(zodError(parsed.error), { status: 400 });
-  if (actor.source === "legacy") return Response.json({ error: "legacy_session_readonly" }, { status: 400 });
 
   const db = getServiceSupabase();
   const { data, error: dbError } = await db.from("admin_profiles").update({ full_name: parsed.data.fullName, phone: parsed.data.phone }).eq("user_id", actor.userId).select().single();

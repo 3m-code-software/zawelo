@@ -136,7 +136,7 @@ git push origin main
 ## الحجز والإدارة (Supabase)
 
 العميل يمشي كالتالي: التواريخ/عدد الأشخاص ← اختيار الغرفة (أو «رحلة فقط») ← الرحلات الإضافية ← البيانات ← المراجعة والإرسال. بعد الإرسال يظهر فوراً رقم مرجعي `ZW-XXXXXX` ورابط واتساب ورابط «إدارة حجزي». صفحة `my-booking` بتطلب الرقم + البريد، وتعرض الحالة، وتسمح بالإلغاء المجاني حتى 24 ساعة قبل الوصول؛ بعد كده لازم العميل يتواصل مع الفريق عبر واتساب.
-المسئولون يفتحوا `/admin` ويسجّلوا بكلمة `ADMIN_PASSWORD`، ثم يشوفوا الطلبات ويراجعوا/يؤكدوا/يرفضوا ويكتبوا ملاحظات داخلية. كل تغيير حالة بيسجّل في `booking_events` وبيبعت تنبيه تليجرام لو المتغيرات مضبوطة.
+المسئولون يفتحوا `/admin` ويسجّلوا بحساب Supabase Auth (إيميل/كلمة مرور) مرتبط بـ `admin_profiles` مع دور وصلاحيات، ثم يشوفوا الطلبات ويراجعوا/يؤكدوا/يرفضوا ويكتبوا ملاحظات داخلية. كل تغيير حالة بيسجّل في `booking_events` وبيبعت تنبيه تليجرام لو المتغيرات مضبوطة.
 
 الملفات الأساسية:
 
@@ -153,14 +153,14 @@ git push origin main
 
 ### متغيرات البيئة المطلوبة
 
-انسخ `.env.example` إلى `.env.local` أو شغّل `npx vercel env pull .env.local --yes`. المتغيرات المطلوبة: `SUPABASE_URL`، `SUPABASE_SERVICE_ROLE_KEY`، `POSTGRES_URL` (للهجرة)، `ADMIN_PASSWORD`. الاختيارية: `ADMIN_SESSION_SECRET`، `TELEGRAM_BOT_TOKEN`، `TELEGRAM_ADMIN_CHAT_ID`.
+انسخ `.env.example` إلى `.env.local` أو شغّل `npx vercel env pull .env.local --yes`. المتغيرات المطلوبة: `SUPABASE_URL`، `SUPABASE_SERVICE_ROLE_KEY`، `NEXT_PUBLIC_SUPABASE_URL`، `NEXT_PUBLIC_SUPABASE_ANON_KEY`، `POSTGRES_URL` (للهجرة). الاختيارية: `ADMIN_BOOTSTRAP_EMAIL`، `TELEGRAM_BOT_TOKEN`، `TELEGRAM_ADMIN_CHAT_ID`، `TELEGRAM_WEBHOOK_SECRET`، `UPSTASH_REDIS_REST_URL`، `UPSTASH_REDIS_REST_TOKEN`.
 بعد أول سحب للمتغيرات طبّق الجداول مرة واحدة:
 
 ```powershell
 npm run db:migrate
 ```
 
-> **`ADMIN_PASSWORD` الحالي** تم توليده محلياً وحفظه في `.env.local` وVercel (Development/Preview/Production). غيّره من Vercel لو حبيت، وسجّل الدخول من `/admin`.
+> **Admin Auth**: تسجيل دخول الأدمن يتم عبر Supabase Auth. عيّن `ADMIN_BOOTSTRAP_EMAIL` مؤقتًا لأول مالك، ثم أضف الفريق من تبويب Team & Roles داخل `/admin`.
 
 ### بوت تليجرام الأدمن
 

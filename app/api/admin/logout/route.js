@@ -13,7 +13,6 @@ export async function POST(request) {
     const supabase = await createSupabaseServerClient();
     await supabase.auth.signOut();
   } catch {}
-  try { const { cookies } = await import("next/headers"); (await cookies()).delete("zw_admin"); } catch {}
-  if (actor) await logAuthEvent(actor, "admin.logout", request, { method: actor.source });
+  if (actor) await logAuthEvent(actor, "admin.logout", request, { method: "supabase" });
   return Response.json({ ok: true });
 }
