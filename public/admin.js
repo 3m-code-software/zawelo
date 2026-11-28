@@ -346,12 +346,127 @@
     }
   }
 
+  // Tabs
+  const tabs = Array.from(document.querySelectorAll("[data-ad-tab]"));
+  const views = Array.from(document.querySelectorAll("[data-ad-view]"));
+  const showTab = async (name) => {
+    tabs.forEach(t => t.classList.toggle("is-active", t.dataset.adTab === name));
+    views.forEach(v => v.hidden = v.dataset.adView !== name);
+    if (name === "audit") await loadAudit();
+    if (name === "team") await loadTeam();
+    if (name === "profile") await loadProfile();
+  };
+  tabs.forEach(t => t.addEventListener("click", () => showTab(t.dataset.adTab)));
+
+  const profileForm = document.getElementById("ad-profile-form");
+  const profileMsg = document.getElementById("ad-profile-msg");
+  const avatarPreview = document.getElementById("ad-avatar-preview");
+  const avatarFile = document.getElementById("ad-avatar-file");
+  async function loadProfile() {
+    if (!profileForm) return;
+    profileMsg.textContent = "Loading...";
+    const r = await fetch("/api/admin/profile", { cache: "no-store" });
+    const p = await r.json().catch(()=>({}));
+    const profile = p.profile || {};
+    profileForm.fullName.value = profile.full_name || profile.fullName || "";
+    profileForm.email.value = profile.email || "";
+    profileForm.phone.value = profile.phone || "";
+    profileForm.role.value = profile.role || "";
+    avatarPreview.src = profile.avatar_url || profile.avatarUrl || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect width='100%25' height='100%25' fill='%23e7e2da'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='28' fill='%236b6577'%3EA%3C/text%3E%3C/svg%3E";
+    profileMsg.textContent = "";
+  }
+  avatarFile?.addEventListener("change", async () => {
+    const file = avatarFile.files?.[0];
+    if (!file) return;
+    profileMsg.textContent = "Uploading avatar...";
+    const fd = new FormData(); fd.append("file", file);
+    const r = await fetch("/api/admin/profile/avatar", { method: "POST", body: fd });
+    const p = await r.json().catch(()=>({}));
+    if (!r.ok) { profileMsg.textContent = p.error || "Upload failed"; return; }
+    avatarPreview.src = p.avatarUrl; profileMsg.textContent = "Avatar updated.";
+  });
+  profileForm?.addEventListener("submit", async (e) => {
+    e.preventDefault(); profileMsg.textContent = "Saving...";
+    const r = await fetch("/api/admin/profile", { method: "PATCH", headers: {"content-type":"application/json"}, body: JSON.stringify({ fullName: profileForm.fullName.value, phone: profileForm.phone.value }) });
+    const p = await r.json().catch(()=>({}));
+    profileMsg.textContent = r.ok ? "Saved." : (p.error || "Save failed");
+  });
+
+  const auditList = document.getElementById("ad-audit-list");
+  async function loadAudit() {
+    if (!auditList) return;
+    auditList.textContent = "Loading...";
+    const r = await fetch("/api/admin/audit", { cache: "no-store" });
+    const p = await r.json().catch(()=>({}));
+    if (!r.ok) { auditList.textContent = p.error || "Failed to load audit log."; return; }
+    const table = el("table", "ad-table");
+    table.innerHTML = "<thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Metadata</th></tr></thead>";
+    const tb = document.createElement("tbody");
+    (p.logs||[]).forEach(l => {
+      const tr = document.createElement("tr");
+      const md = JSON.stringify(l.metadata || {}).slice(0, 140);
+      [fmtDateTime(l.created_at), l.actor_email || "—", l.action || "—", `${l.entity_type||""} ${l.entity_id||""}`.trim() || "—", md].forEach(v => { const td=document.createElement("td"); td.textContent=String(v); tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb); auditList.textContent = ""; auditList.appendChild(table);
+  }
+  document.getElementById("ad-audit-refresh")?.addEventListener("click", loadAudit);
+
+  const teamList = document.getElementById("ad-team-list");
+  const inviteList = document.getElementById("ad-invite-list");
+  const inviteForm = document.getElementById("ad-invite-form");
+  const inviteMsg = document.getElementById("ad-invite-msg");
+  const inviteResult = document.getElementById("ad-invite-result");
+  async function loadTeam() {
+    if (!teamList) return;
+    teamList.textContent = "Loading...";
+    const r = await fetch("/api/admin/team", { cache: "no-store" });
+    const p = await r.json().catch(()=>({}));
+    if (!r.ok) { teamList.textContent = p.error || "Failed to load team."; return; }
+    const t = el("table", "ad-table");
+    t.innerHTML = "<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>Telegram</th><th>Action</th></tr></thead>";
+    const tb = document.createElement("tbody");
+    (p.members||[]).forEach(m => {
+      const tr = document.createElement("tr");
+      const roleSel = document.createElement("select");
+      ["viewer","operator","admin","owner"].forEach(role => { const o=document.createElement("option"); o.value=role; o.textContent=role; if(m.role===role) o.selected=true; roleSel.appendChild(o); });
+      const active = document.createElement("input"); active.type="checkbox"; active.checked=!!m.is_active;
+      const save = document.createElement("button"); save.className="ad-btn ad-btn-quiet"; save.type="button"; save.textContent="Save";
+      save.addEventListener("click", async ()=>{ save.disabled=true; const rr = await fetch(`/api/admin/team/${encodeURIComponent(m.user_id)}`, { method:"PATCH", headers:{"content-type":"application/json"}, body: JSON.stringify({ role: roleSel.value, isActive: active.checked }) }); save.disabled=false; if(!rr.ok) alert("Save failed"); else loadTeam(); });
+      [m.full_name||"—", m.email||"—", roleSel, active, m.telegram_chat_id?"linked":"not linked", save].forEach(c=>{ const td=document.createElement("td"); if(c instanceof Node) td.appendChild(c); else td.textContent=String(c); tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); teamList.textContent=""; teamList.appendChild(t);
+
+    inviteList.textContent = "";
+    const it = el("table","ad-table"); it.innerHTML="<thead><tr><th>Email</th><th>Role</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead>";
+    const itb=document.createElement("tbody");
+    (p.invites||[]).forEach(inv => {
+      const tr=document.createElement("tr");
+      const del=document.createElement("button"); del.className="ad-btn ad-btn-quiet"; del.type="button"; del.textContent="Delete";
+      del.addEventListener("click", async ()=>{ await fetch(`/api/admin/invites/${encodeURIComponent(inv.id)}`, { method:"DELETE" }); loadTeam(); });
+      const status = inv.accepted_at ? "Accepted" : (new Date(inv.expires_at).getTime()<Date.now()?"Expired":"Pending");
+      [inv.email||"—", inv.role, fmtDateTime(inv.expires_at), status, del].forEach(c=>{ const td=document.createElement("td"); if(c instanceof Node) td.appendChild(c); else td.textContent=String(c); tr.appendChild(td); });
+      itb.appendChild(tr);
+    });
+    it.appendChild(itb); inviteList.appendChild(it);
+  }
+  document.getElementById("ad-team-refresh")?.addEventListener("click", loadTeam);
+  inviteForm?.addEventListener("submit", async (e)=>{
+    e.preventDefault(); inviteMsg.textContent="Creating..."; inviteResult.hidden=true; inviteResult.textContent="";
+    const body = { fullName: inviteForm.fullName.value, email: inviteForm.email.value, phone: inviteForm.phone.value, role: inviteForm.role.value };
+    const r = await fetch('/api/admin/team', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) });
+    const p = await r.json().catch(()=>({}));
+    if(!r.ok){ inviteMsg.textContent=p.error||'Failed'; return; }
+    inviteMsg.textContent='Invite created.'; inviteResult.hidden=false;
+    inviteResult.innerHTML = `<strong>Invite link (send to team member):</strong><br><a href="${p.inviteUrl}" target="_blank" rel="noreferrer">${p.inviteUrl}</a>`;
+    const copy = el('button','ad-btn ad-btn-quiet','Copy link'); copy.type='button'; copy.style.marginLeft='8px'; copy.addEventListener('click',()=>navigator.clipboard?.writeText(p.inviteUrl));
+    inviteResult.appendChild(copy); inviteForm.reset(); loadTeam();
+  });
+
   filter?.addEventListener("change", render);
   search?.addEventListener("input", render);
   refresh?.addEventListener("click", load);
-  logout?.addEventListener("click", async () => {
-    await fetch("/api/admin/logout", { method: "POST" });
-    window.location.reload();
-  });
+  logout?.addEventListener("click", async () => { await fetch("/api/admin/logout", { method: "POST" }); window.location.reload(); });
   load();
 })();

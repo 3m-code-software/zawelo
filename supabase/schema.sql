@@ -94,6 +94,8 @@ create table if not exists public.admin_profiles (
   full_name text not null default '',
   phone text not null default '',
   avatar_url text not null default '',
+  telegram_chat_id text not null default '',
+  telegram_username text not null default '',
   role text not null default 'admin' check (role in ('owner', 'admin', 'operator', 'viewer')),
   is_active boolean not null default true,
   last_login_at timestamptz,
@@ -151,3 +153,8 @@ alter table public.booking_events enable row level security;
 alter table public.admin_profiles enable row level security;
 alter table public.admin_audit_logs enable row level security;
 alter table public.admin_team_invites enable row level security;
+-- Add telegram link to admin profiles for DB-backed bot roles
+alter table public.admin_profiles add column if not exists telegram_chat_id text not null default '';
+alter table public.admin_profiles add column if not exists telegram_username text not null default '';
+create index if not exists admin_profiles_telegram_idx on public.admin_profiles (telegram_chat_id);
+

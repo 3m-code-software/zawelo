@@ -154,3 +154,23 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: rgba(19
   .ad-actions select, .ad-actions input { width: 100%; }
   .ad-login { padding: 28px 20px; }
 }
+
+/* Phase 1 additions */
+.ad-nav-item { width: 100%; text-align: left; background: transparent; border: 0; cursor: pointer; font: inherit; }
+.ad-view[hidden] { display: none !important; }
+.ad-pad { padding: 20px 24px; }
+.ad-h2 { margin: 0 0 14px; font-size: 18px; }
+.ad-grid-form { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; align-items: end; }
+.ad-form-actions { display: flex; gap: 12px; align-items: center; grid-column: 1 / -1; }
+.ad-muted { color: var(--ad-mid); font-size: 13px; }
+.ad-table-wrap { overflow: auto; }
+.ad-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ad-table th, .ad-table td { padding: 10px 8px; border-bottom: 1px solid var(--ad-line); text-align: left; vertical-align: top; }
+.ad-table th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ad-mid); }
+.ad-table select, .ad-table input[type="checkbox"] { width: auto; }
+.ad-invite-result { margin-top: 14px; padding: 12px 14px; background: #fff8f3; border: 1px solid #f0d8cc; border-radius: 10px; font-size: 13px; word-break: break-word; }
+.ad-profile-form { display: grid; gap: 14px; max-width: 720px; }
+.ad-avatar-row { display: flex; gap: 16px; align-items: center; }
+.ad-avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; background: #e7e2da; border: 1px solid var(--ad-line); }
+@media (max-width: 900px) { .ad-grid-form { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) { .ad-grid-form { grid-template-columns: 1fr; } .ad-avatar-row { flex-direction: column; align-items: flex-start; } }

@@ -3,10 +3,17 @@ import { cookies } from "next/headers";
 import { ADMIN_COOKIE, adminCookieOptions, adminToken, getAdminSession, logAuthEvent, passwordMatches } from "../../../../lib/server/auth.js";
 import { getServiceSupabase } from "../../../../lib/server/admin.js";
 import { createSupabaseServerClient } from "../../../../lib/server/supabase/server.js";
+import { assertSameOrigin, rateLimit, requestIp } from "../../../../lib/server/security.js";
 
 export const runtime = "nodejs";
 
 export async function POST(request) {
+  const originError = assertSameOrigin(request);
+  if (originError) return originError;
+  const ip = requestIp(request);
+  const rl = rateLimit(`admin-login:${ip}`, { limit: 10, windowMs: 60_000 });
+  if (!rl.ok) return Response.json({ error: "rate_limited" }, { status: 429 });
+
   let body;
   try {
     body = await request.json();

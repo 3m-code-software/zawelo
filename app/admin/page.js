@@ -19,7 +19,10 @@ export default async function AdminPage() {
               <p>Manage booking requests, confirmations, and guest communication.</p>
             </div>
             <nav className="ad-nav" aria-label="Dashboard">
-              <span className="ad-nav-item is-active">Bookings</span>
+              <button type="button" className="ad-nav-item is-active" data-ad-tab="bookings">Bookings</button>
+              <button type="button" className="ad-nav-item" data-ad-tab="team">Team &amp; Roles</button>
+              <button type="button" className="ad-nav-item" data-ad-tab="audit">Audit Log</button>
+              <button type="button" className="ad-nav-item" data-ad-tab="profile">My Profile</button>
               <a className="ad-nav-item" href="/en" target="_blank" rel="noreferrer">View site</a>
             </nav>
             <div className="ad-sidebar-foot">
@@ -30,48 +33,115 @@ export default async function AdminPage() {
           </aside>
 
           <section className="ad-main">
-            <header className="ad-head">
-              <div>
-                <span className="ad-eyebrow">Dashboard</span>
-                <h1>Bookings</h1>
-                <p>Review new requests, confirm stays, and keep booking details clear for the team.</p>
-              </div>
-              <div className="ad-head-actions">
-                <button type="button" id="ad-refresh" className="ad-btn ad-btn-quiet">Refresh</button>
-              </div>
-            </header>
+            <div className="ad-view" data-ad-view="bookings">
+              <header className="ad-head">
+                <div>
+                  <span className="ad-eyebrow">Dashboard</span>
+                  <h1>Bookings</h1>
+                  <p>Review new requests, confirm stays, and keep booking details clear for the team.</p>
+                </div>
+                <div className="ad-head-actions">
+                  <button type="button" id="ad-refresh" className="ad-btn ad-btn-quiet">Refresh</button>
+                </div>
+              </header>
 
-            <div className="ad-stats" aria-label="Booking stats">
-              <div className="ad-stat"><span className="ad-stat-label">Total</span><strong id="ad-stat-total">0</strong><small>All bookings</small></div>
-              <div className="ad-stat is-pending"><span className="ad-stat-label">Pending</span><strong id="ad-stat-pending">0</strong><small>Need review</small></div>
-              <div className="ad-stat is-confirmed"><span className="ad-stat-label">Confirmed</span><strong id="ad-stat-confirmed">0</strong><small>Ready to host</small></div>
-              <div className="ad-stat is-cancelled"><span className="ad-stat-label">Closed</span><strong id="ad-stat-closed">0</strong><small>Cancelled / rejected</small></div>
+              <div className="ad-stats" aria-label="Booking stats">
+                <div className="ad-stat"><span className="ad-stat-label">Total</span><strong id="ad-stat-total">0</strong><small>All bookings</small></div>
+                <div className="ad-stat is-pending"><span className="ad-stat-label">Pending</span><strong id="ad-stat-pending">0</strong><small>Need review</small></div>
+                <div className="ad-stat is-confirmed"><span className="ad-stat-label">Confirmed</span><strong id="ad-stat-confirmed">0</strong><small>Ready to host</small></div>
+                <div className="ad-stat is-cancelled"><span className="ad-stat-label">Closed</span><strong id="ad-stat-closed">0</strong><small>Cancelled / rejected</small></div>
+              </div>
+
+              <section className="ad-card">
+                <div className="ad-toolbar">
+                  <div className="ad-toolbar-left">
+                    <label className="ad-field">
+                      <span>Status</span>
+                      <select id="ad-filter">
+                        <option value="">All bookings</option>
+                        <option value="pending">Pending</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="cancelled">Cancelled</option>
+                        <option value="rejected">Rejected</option>
+                      </select>
+                    </label>
+                    <label className="ad-field ad-field-grow">
+                      <span>Search</span>
+                      <input id="ad-search" type="search" placeholder="Search by reference, guest, email, phone, room..." autoComplete="off" />
+                    </label>
+                  </div>
+                  <span id="ad-count" className="ad-count" aria-live="polite" />
+                </div>
+                <div id="ad-list" className="ad-list" aria-busy="true">
+                  <div className="ad-loading">Loading bookings…</div>
+                </div>
+              </section>
             </div>
 
-            <section className="ad-card">
-              <div className="ad-toolbar">
-                <div className="ad-toolbar-left">
-                  <label className="ad-field">
-                    <span>Status</span>
-                    <select id="ad-filter">
-                      <option value="">All bookings</option>
-                      <option value="pending">Pending</option>
-                      <option value="confirmed">Confirmed</option>
-                      <option value="cancelled">Cancelled</option>
-                      <option value="rejected">Rejected</option>
-                    </select>
-                  </label>
-                  <label className="ad-field ad-field-grow">
-                    <span>Search</span>
-                    <input id="ad-search" type="search" placeholder="Search by reference, guest, email, phone, room..." autoComplete="off" />
-                  </label>
+            <div className="ad-view" data-ad-view="team" hidden>
+              <header className="ad-head">
+                <div>
+                  <span className="ad-eyebrow">Team</span>
+                  <h1>Team &amp; Roles</h1>
+                  <p>Create invites, manage roles, and connect Telegram access.</p>
                 </div>
-                <span id="ad-count" className="ad-count" aria-live="polite" />
-              </div>
-              <div id="ad-list" className="ad-list" aria-busy="true">
-                <div className="ad-loading">Loading bookings…</div>
-              </div>
-            </section>
+                <div className="ad-head-actions">
+                  <button type="button" id="ad-team-refresh" className="ad-btn ad-btn-quiet">Refresh</button>
+                </div>
+              </header>
+              <section className="ad-card ad-pad">
+                <form id="ad-invite-form" className="ad-grid-form">
+                  <label className="ad-field"><span>Name</span><input name="fullName" placeholder="Team member name" /></label>
+                  <label className="ad-field"><span>Email</span><input name="email" type="email" placeholder="name@example.com" /></label>
+                  <label className="ad-field"><span>Phone</span><input name="phone" placeholder="+20..." /></label>
+                  <label className="ad-field"><span>Role</span><select name="role"><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="admin">Admin</option><option value="owner">Owner</option></select></label>
+                  <div className="ad-form-actions"><button type="submit" className="ad-btn">Create invite</button><span id="ad-invite-msg" className="ad-muted"></span></div>
+                </form>
+                <div id="ad-invite-result" className="ad-invite-result" hidden></div>
+              </section>
+              <section className="ad-card ad-pad"><h2 className="ad-h2">Team members</h2><div id="ad-team-list" className="ad-table-wrap"></div></section>
+              <section className="ad-card ad-pad"><h2 className="ad-h2">Invites</h2><div id="ad-invite-list" className="ad-table-wrap"></div></section>
+            </div>
+
+            <div className="ad-view" data-ad-view="audit" hidden>
+              <header className="ad-head">
+                <div>
+                  <span className="ad-eyebrow">Security</span>
+                  <h1>Audit Log</h1>
+                  <p>Track admin logins and important operations.</p>
+                </div>
+                <div className="ad-head-actions">
+                  <button type="button" id="ad-audit-refresh" className="ad-btn ad-btn-quiet">Refresh</button>
+                </div>
+              </header>
+              <section className="ad-card ad-pad"><div id="ad-audit-list" className="ad-table-wrap"><div className="ad-loading">Loading audit log…</div></div></section>
+            </div>
+
+            <div className="ad-view" data-ad-view="profile" hidden>
+              <header className="ad-head">
+                <div>
+                  <span className="ad-eyebrow">Account</span>
+                  <h1>My Profile</h1>
+                  <p>Update your admin profile details and avatar.</p>
+                </div>
+              </header>
+              <section className="ad-card ad-pad">
+                <form id="ad-profile-form" className="ad-profile-form">
+                  <div className="ad-avatar-row">
+                    <img id="ad-avatar-preview" className="ad-avatar" alt="Admin avatar" />
+                    <div>
+                      <label className="ad-field"><span>Avatar image</span><input id="ad-avatar-file" type="file" accept="image/*" /></label>
+                      <p className="ad-muted">Upload a square image for best results.</p>
+                    </div>
+                  </div>
+                  <label className="ad-field"><span>Full name</span><input name="fullName" /></label>
+                  <label className="ad-field"><span>Email</span><input name="email" disabled /></label>
+                  <label className="ad-field"><span>Phone</span><input name="phone" /></label>
+                  <label className="ad-field"><span>Role</span><input name="role" disabled /></label>
+                  <div className="ad-form-actions"><button type="submit" className="ad-btn">Save profile</button><span id="ad-profile-msg" className="ad-muted"></span></div>
+                </form>
+              </section>
+            </div>
           </section>
         </div>
       ) : (
