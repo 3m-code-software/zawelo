@@ -62,6 +62,11 @@ TAGLINES = {
     "zh": "Zawelo — 轻松预订您的下一次入住。",
 }
 
+# The supplied marketing reel is also used as a hero background. It is
+# web-optimised, muted and looped so it can autoplay like the reference video.
+MARKETING_HERO_VIDEO = "/videos/hero/zawelo-marketing-bg.mp4"
+
+
 # Client-rendered booking summary labels. The reference builds these with its
 # translation catalog; only the singular/dual forms and the generic plural stem
 # are needed to reproduce the default and stepped values.
@@ -170,6 +175,120 @@ def replacement_list(contact):
     ]
 
 
+def _hero_slide_region(body):
+    """Return the contiguous hero slides region and its individual slides."""
+    match = re.search(r'(<div class="hs-slide\b.*?)(?=<div class="hs-ctrl wrap">)', body, re.S)
+    if not match:
+        return None, []
+    slides = re.findall(
+        r'<div class="hs-slide\b.*?(?=<div class="hs-slide\b|$)',
+        match.group(1),
+        re.S,
+    )
+    return match, slides
+
+
+def _set_slide_state(slide, index, total, active):
+    slide = re.sub(
+        r'aria-label="\d+ / \d+"',
+        f'aria-label="{index} / {total}"',
+        slide,
+        count=1,
+    )
+    if active:
+        slide = re.sub(r'<div class="hs-slide[^"]*"', '<div class="hs-slide is-on"', slide, count=1)
+        slide = slide.replace('aria-hidden="true"', 'aria-hidden="false"', 1)
+        slide = re.sub(r'\s+inert=""', "", slide, count=1)
+    else:
+        slide = re.sub(r'<div class="hs-slide[^"]*"', '<div class="hs-slide"', slide, count=1)
+        slide = slide.replace('aria-hidden="false"', 'aria-hidden="true"', 1)
+        if 'inert=""' not in slide:
+            slide = slide.replace('aria-hidden="true"', 'aria-hidden="true" inert=""', 1)
+    return slide
+
+
+def _marketing_slide(template, locale):
+    """Clone the first reference slide but use the muted marketing video."""
+    slide = re.sub(r"<video\b[^>]*>.*?</video>", "", template, flags=re.S)
+    video = (
+        f'<video class="hs-video is-ready" src="{MARKETING_HERO_VIDEO}" '
+        'loop="" playsinline="" preload="auto" autoplay="" muted="" '
+        'aria-hidden="true" tabindex="-1" disablepictureinpicture=""></video>'
+    )
+    slide = re.sub(r'(<div class="hs-media"><img\b[^>]*>)', r"\1" + video, slide, count=1)
+    tagline = TAGLINES.get(locale, TAGLINES["ar"])
+    slide = re.sub(
+        r'(<h1 class="h1 hs-title">).*?(</h1>)',
+        lambda m: m.group(1) + tagline + m.group(2),
+        slide,
+        count=1,
+        flags=re.S,
+    )
+    return slide
+
+
+def _dot_prefix(locale):
+    return "الانتقال إلى الشريحة" if locale == "ar" else "Go to slide"
+
+
+def _set_dot_state(dot, index, prefix):
+    selected = "true" if index == 1 else "false"
+    classes = "hs-dot is-on is-run" if index == 1 else "hs-dot"
+    dot = re.sub(r'aria-selected="(?:true|false)"', f'aria-selected="{selected}"', dot, count=1)
+    dot = re.sub(r'class="hs-dot[^"]*"', f'class="{classes}"', dot, count=1)
+    dot = re.sub(
+        rf'(aria-label="{re.escape(prefix)} )\d+:',
+        lambda m: m.group(1) + str(index) + ":",
+        dot,
+        count=1,
+    )
+    return dot
+
+
+def add_marketing_hero_slide(body, locale):
+    """Prepend the Zawelo reel as the first background of the hero carousel."""
+    if MARKETING_HERO_VIDEO in body:
+        return body
+
+    match, slides = _hero_slide_region(body)
+    if not match or not slides:
+        return body
+
+    total = len(slides) + 1
+    rebuilt = [_marketing_slide(slides[0], locale)] + slides
+    rebuilt = [_set_slide_state(slide, i, total, i == 1) for i, slide in enumerate(rebuilt, 1)]
+    body = body[: match.start(1)] + "".join(rebuilt) + body[match.end(1) :]
+
+    dots_match = re.search(r'(<div class="hs-dots"[^>]*>)(.*?)(</div>)', body, re.S)
+    if dots_match:
+        prefix = _dot_prefix(locale)
+        tagline = TAGLINES.get(locale, TAGLINES["ar"])
+        first_dot = (
+            '<button type="button" role="tab" aria-selected="true" '
+            f'aria-label="{prefix} 1: {tagline}" class="hs-dot is-on is-run"><i></i></button>'
+        )
+        dots = re.findall(
+            r'<button\b[^>]*class="hs-dot[^"]*"[^>]*>.*?</button>',
+            dots_match.group(2),
+            re.S,
+        )
+        dots = [first_dot] + dots
+        dots = [_set_dot_state(dot, i, prefix) for i, dot in enumerate(dots, 1)]
+        body = (
+            body[: dots_match.start(2)]
+            + "".join(dots)
+            + body[dots_match.end(2) :]
+        )
+
+    body = re.sub(
+        r'(<span class="hs-count"[^>]*>\s*<b>\d+</b>\s*/\s*)0?\d+',
+        lambda m: m.group(1) + f"{total:02d}",
+        body,
+        count=1,
+    )
+    return body
+
+
 def clean_body(html, contact, locale="ar"):
     body = re.search(r"<body[^>]*>([\s\S]*?)</body>", html).group(1)
     body = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", body, flags=re.I)
@@ -208,6 +327,9 @@ def clean_body(html, contact, locale="ar"):
                  'loop="" playsinline="" preload="auto" autoplay="" aria-hidden="true" '
                  'tabindex="-1" disablepictureinpicture=""></video>')
         body = re.sub(r'(<div class="hs-media"><img\b[^>]*>)', r"\1" + video, body, count=1)
+
+    # The supplied marketing reel is the first hero background on every locale.
+    body = add_marketing_hero_slide(body, locale)
 
     # No Zawelo TikTok account was supplied; drop the reference account's link.
     body = re.sub(

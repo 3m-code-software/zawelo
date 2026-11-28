@@ -1,5 +1,6 @@
 import Script from "next/script";
 import { notFound } from "next/navigation";
+import { Analytics } from "@vercel/analytics/next";
 
 import contact from "../../config/contact.json";
 import { ADDRESSES, DIRS, LOCALES, TAGLINES, isLocale } from "../../lib/content.js";
@@ -84,6 +85,7 @@ export default async function RootLayout({ children, params }) {
         <Script src="/dynamic.js" strategy="beforeInteractive" />
         <Script src="/contact.js" strategy="beforeInteractive" />
         <Script src="/site.js" strategy="afterInteractive" />
+        <Analytics />
       </body>
     </html>
   );
