@@ -162,8 +162,29 @@ npm run db:migrate
 
 > **`ADMIN_PASSWORD` الحالي** تم توليده محلياً وحفظه في `.env.local` وVercel (Development/Preview/Production). غيّره من Vercel لو حبيت، وسجّل الدخول من `/admin`.
 
-### ملاحظة عن بوت تليجرام
+### بوت تليجرام الأدمن
 
-البوت مش مطلوب علشان الحجز يشتغل؛ الموقع بيكتب في Supabase مباشرة. أنسب استخدام له هو إرسال إشعارات للفريق عبر `TELEGRAM_BOT_TOKEN` + `TELEGRAM_ADMIN_CHAT_ID`. لو حبيت تستخدمه كواجهة للضيوف لازم يستخدم نفس `/api/bookings`، مش يعمل حجز منفصل، علشان ما يحصلش تعارض في التوافر أو الأسعار. واتساب يفضل واجهة الضيوف (روابط `wa.me` مجانية)، والتليجرام للإشعارات الداخلية.
+البوت `@zawelo_notify_bot` بيعمل دورين:
 
-بوت المشروع ده هو `@zawelo_notify_bot` ومتغيراته اتضافت على Vercel للبيئات Production وPreview وDevelopment. البوت القديم `@qiwalo_notify_bot` خاص بمشروع `qiwalo-ygzh` ولم يتم تعديله.
+1. **إشعارات**: أي حجز جديد/إلغاء/تغيير حالة يوصل رسالة للفريق.
+2. **تحكم أدمن تفاعلي** عبر webhook: أزرار تأكيد/رفض/إلغاء/إرجاع لمعلق، وأوامر `/pending`, `/latest`, `/booking ZW-XXXXXX`, `/confirm|/reject|/cancel ZW-XXXXXX`, `/note ZW-XXXXXX`.
+
+الأمان: endpoint `/api/telegram/webhook` بيتحقق من `TELEGRAM_WEBHOOK_SECRET` في header `x-telegram-bot-api-secret-token`، ويقبل فقط chat IDs الموجودة في `TELEGRAM_ADMIN_CHAT_IDS` (أو `TELEGRAM_ADMIN_CHAT_ID`). تحديثات Telegram المكررة (`update_id`) يتم تجاهلها (idempotency). تغيير الحالة يعيد استخدام نفس منطق `setBookingStatus` المستخدم من لوحة الأدمن.
+
+متغيرات مطلوبة للبوت التفاعلي:
+
+```env
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_ADMIN_CHAT_ID=
+TELEGRAM_ADMIN_CHAT_IDS=6159788913
+TELEGRAM_WEBHOOK_SECRET=<random-secret>
+```
+
+بعد النشر اضبط webhook:
+
+```powershell
+$body = @{ url = "https://zawelo.vercel.app/api/telegram/webhook"; secret_token = $env:TELEGRAM_WEBHOOK_SECRET; allowed_updates = @("message","callback_query") } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot$env:TELEGRAM_BOT_TOKEN/setWebhook" -ContentType "application/json" -Body $body
+```
+
+> البوت لا ينشئ حجوزات منفصلة؛ كل تغيير حالة يمر عبر نفس مسار قاعدة البيانات/الأحداث/الإشعارات. واجهة الضيوف تظل الموقع/واتساب.
