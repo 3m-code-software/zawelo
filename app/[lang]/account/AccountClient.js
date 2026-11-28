@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 
 const T = {
-  ar: { title:"حسابي", login:"تسجيل الدخول", signup:"إنشاء حساب", logout:"تسجيل الخروج", forgot:"نسيت كلمة المرور؟", email:"البريد الإلكتروني", password:"كلمة المرور", fullName:"الاسم الكامل", phone:"الهاتف", country:"الدولة", dob:"تاريخ الميلاد", details:"تفاصيل إضافية", save:"حفظ", sendReset:"إرسال رابط إعادة التعيين", resetSent:"إذا كان البريد موجودًا تم إرسال الرابط.", create:"إنشاء", myBookings:"حجوزاتي", noBookings:"لا توجد حجوزات بعد.", loading:"جارٍ التحميل...", profile:"الملف الشخصي", authNeeded:"سجّل الدخول لإدارة حسابك وحجوزاتك." },
-  en: { title:"My Account", login:"Login", signup:"Create account", logout:"Logout", forgot:"Forgot password?", email:"Email", password:"Password", fullName:"Full name", phone:"Phone", country:"Country", dob:"Date of birth", details:"Additional details", save:"Save", sendReset:"Send reset link", resetSent:"If the email exists, a reset link was sent.", create:"Create", myBookings:"My bookings", noBookings:"No bookings yet.", loading:"Loading...", profile:"Profile", authNeeded:"Sign in to manage your account and bookings." },
+  ar: { title:"حسابي", login:"تسجيل الدخول", signup:"إنشاء حساب", logout:"تسجيل الخروج", forgot:"نسيت كلمة المرور؟", email:"البريد الإلكتروني", password:"كلمة المرور", fullName:"الاسم الكامل", phone:"الهاتف", country:"الدولة", dob:"تاريخ الميلاد", details:"تفاصيل إضافية", save:"حفظ", sendReset:"إرسال رابط إعادة التعيين", resetSent:"إذا كان البريد موجودًا تم إرسال الرابط.", create:"إنشاء", myBookings:"حجوزاتي", noBookings:"لا توجد حجوزات بعد.", loading:"جارٍ التحميل...", profile:"الملف الشخصي", authNeeded:"سجّل الدخول لإدارة حسابك وحجوزاتك.", avatar:"الصورة الشخصية", passport:"صورة الجواز/الهوية", upload:"رفع", uploaded:"تم الرفع" },
+  en: { title:"My Account", login:"Login", signup:"Create account", logout:"Logout", forgot:"Forgot password?", email:"Email", password:"Password", fullName:"Full name", phone:"Phone", country:"Country", dob:"Date of birth", details:"Additional details", save:"Save", sendReset:"Send reset link", resetSent:"If the email exists, a reset link was sent.", create:"Create", myBookings:"My bookings", noBookings:"No bookings yet.", loading:"Loading...", profile:"Profile", authNeeded:"Sign in to manage your account and bookings.", avatar:"Profile photo", passport:"Passport/ID image", upload:"Upload", uploaded:"Uploaded" },
 };
 function t(lang,k){ return (T[lang]||T.en)[k] || T.en[k] || k; }
 
@@ -50,6 +50,15 @@ export default function AccountClient({ lang }) {
     if(!r.ok){ setMsg(d.error||"error"); return; }
     setMe(d.customer); setMsg("Saved");
   }
+  async function uploadFile(kind, file){
+    if(!file) return;
+    setMsg("");
+    const fd = new FormData(); fd.append("file", file);
+    const r = await fetch(kind==="avatar"?"/api/auth/profile/avatar":"/api/auth/profile/passport", { method:"POST", body: fd });
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok){ setMsg(d.error||"upload_failed"); return; }
+    setMe(d.customer); setMsg(tr("uploaded"));
+  }
   async function logout(){ await fetch("/api/auth/logout",{method:"POST"}); await load(); }
 
   const box={maxWidth:920,margin:"40px auto",padding:"0 16px"};
@@ -86,6 +95,18 @@ export default function AccountClient({ lang }) {
       </div>
       <div style={card}>
         <h2 style={{fontSize:22,marginBottom:12}}>{tr("profile")}</h2>
+        <div style={{display:"flex",gap:16,flexWrap:"wrap",marginBottom:16}}>
+          <div style={{flex:"1 1 260px"}}>
+            <div style={{fontWeight:600,marginBottom:6}}>{tr("avatar")}</div>
+            {me.avatarUrl ? <img src={me.avatarUrl} alt="avatar" style={{width:88,height:88,objectFit:"cover",borderRadius:"50%",border:"1px solid #e2e8f0",marginBottom:8}}/> : null}
+            <input type="file" accept="image/*" onChange={e=>uploadFile("avatar", e.target.files?.[0])} />
+          </div>
+          <div style={{flex:"1 1 260px"}}>
+            <div style={{fontWeight:600,marginBottom:6}}>{tr("passport")}</div>
+            <div style={{fontSize:13,color:"#64748b",marginBottom:8}}>{me.passportImageUrl ? me.passportImageUrl : "-"}</div>
+            <input type="file" accept="image/*,application/pdf" onChange={e=>uploadFile("passport", e.target.files?.[0])} />
+          </div>
+        </div>
         <form onSubmit={saveProfile}>
           <label>{tr("fullName")}<input style={input} value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})} /></label>
           <label>{tr("phone")}<input style={input} value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} /></label>
