@@ -172,28 +172,56 @@
     window.setInterval(tick, 30000);
   }
 
-  /* Support panel */
+  /* Support panel — closed by default, same behaviour as the reference widget */
   const fab = document.querySelector(".sup-fab");
   if (fab && !document.querySelector(".sup-panel")) {
+    const headset = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1.6"/><rect x="17" y="13" width="4" height="6" rx="1.6"/><path d="M19 19c0 1.5-1.5 2.5-4 2.5h-2"/></svg>';
+    const closeIcon = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    const chevron = '<svg class="ic flip sup-opt-go" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+
     const panel = document.createElement("div");
+    panel.id = "sup-panel";
     panel.className = "sup-panel";
+    panel.setAttribute("role", "region");
+    panel.setAttribute("aria-label", "المساعدة والتواصل");
     panel.hidden = true;
+    /* .sup-panel{display:flex} outranks the UA [hidden] rule, so force it off. */
+    panel.style.display = "none";
     panel.innerHTML =
-      '<button type="button" class="sup-x" aria-label="إغلاق">×</button>' +
-      '<div class="sup-body"><strong>المساعدة والتواصل</strong>' +
-      '<p>نرد عادةً خلال ساعة على واتساب.</p>' +
-      '<a class="btn btn-teal" href="https://wa.me/201141276822" target="_blank" rel="noopener noreferrer">واتساب</a>' +
-      '<a href="tel:+201141276822">+20 114 127 6822</a></div>';
+      '<span class="sup-band" aria-hidden="true"></span>' +
+      '<div class="sup-menu"><div class="sup-menu-top">' +
+      '<button type="button" class="sup-iconbtn sup-menu-x" aria-label="إغلاق">' + closeIcon + '</button>' +
+      '<span class="sup-menu-ic" aria-hidden="true">' + headset + '</span>' +
+      '<h2>كيف يمكننا مساعدتك؟</h2>' +
+      '<p>اختر الطريقة التي تفضّل التواصل بها معنا.</p></div>' +
+      '<ul class="sup-opts">' +
+      '<li><button type="button" class="sup-opt"><span class="sup-opt-ic is-bot">' +
+      '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3.5"/><path d="M12 8V5"/><circle cx="12" cy="4" r="1.2"/><circle cx="9" cy="13.5" r="1.3" fill="currentColor"/><circle cx="15" cy="13.5" r="1.3" fill="currentColor"/><path d="M2 12.5v3M22 12.5v3"/></svg>' +
+      '</span><span class="sup-opt-txt"><b>اسأل المساعد</b><small>إجابات فورية في أي وقت</small></span>' + chevron + '</button></li>' +
+      '<li><button type="button" class="sup-opt"><span class="sup-opt-ic is-live">' +
+      '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3.5V15H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M19 9h1a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v3l-3.5-3H12"/></svg>' +
+      '</span><span class="sup-opt-txt"><b>تحدّث مع فريقنا</b><small>شخص حقيقي · يتطلب حساباً مجانياً</small></span>' + chevron + '</button></li>' +
+      '<li><a class="sup-opt" href="https://wa.me/201141276822?text=' + encodeURIComponent("مرحباً زاولو! لدي استفسار.") + '" target="_blank" rel="noopener noreferrer"><span class="sup-opt-ic is-wa">' +
+      '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 8.5c-.3 3.2 3 6.6 6.3 6.4l.9-1.6-2-1-1 .8a4 4 0 0 1-2.4-2.4l.8-1-1-2z"/></svg>' +
+      '</span><span class="sup-opt-txt"><b>واتساب</b><small>راسل الاستقبال مباشرة</small></span>' + chevron + '</a></li>' +
+      '</ul></div>';
     document.body.appendChild(panel);
-    const panelClose = panel.querySelector(".sup-x");
-    Object.assign(panelClose.style, { position: "absolute", insetInlineEnd: "10px", top: "8px", border: "0", background: "transparent", fontSize: "26px", cursor: "pointer", color: "var(--indigo)" });
+
+    fab.setAttribute("aria-controls", "sup-panel");
+    const fabIcon = fab.querySelector(".sup-fab-ic");
     const toggle = (open) => {
       panel.hidden = !open;
-      root.classList.toggle("sup-open", open);
+      panel.style.display = open ? "" : "none";
+      fab.classList.toggle("is-open", open);
       fab.setAttribute("aria-expanded", String(open));
+      fab.setAttribute("aria-label", open ? "إغلاق" : "المساعدة والتواصل");
+      if (fabIcon) fabIcon.innerHTML = open ? closeIcon : headset;
     };
     fab.addEventListener("click", () => toggle(panel.hidden));
-    panelClose.addEventListener("click", () => toggle(false));
+    panel.querySelector(".sup-menu-x")?.addEventListener("click", () => toggle(false));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") toggle(false);
+    });
   }
 
   /* Promo bubble: reveal after a short delay, hide on click, jump to offers */
