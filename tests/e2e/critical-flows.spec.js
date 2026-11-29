@@ -35,6 +35,10 @@ test("admin role-protected endpoints reject anonymous access", async ({ request 
     ["GET", "/api/admin/audit"],
     ["GET", "/api/admin/catalog"],
     ["PATCH", "/api/admin/catalog"],
+    ["GET", "/api/admin/reports"],
+    ["GET", "/api/admin/bookings/ZW-NOTREAL/payment"],
+    ["PATCH", "/api/admin/bookings/ZW-NOTREAL/payment"],
+    ["POST", "/api/admin/bookings/ZW-NOTREAL/notify"],
   ];
   for (const [method, path] of paths) {
     const res = await request.fetch(path, { method, data: method.startsWith("P") ? {} : undefined });

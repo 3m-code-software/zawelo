@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { prepareBooking } from "../../../lib/server/booking-input.js";
 import { adminDb } from "../../../lib/server/db.js";
 import { notifyAdmin } from "../../../lib/server/notify.js";
+import { notifyBookingEvent } from "../../../lib/server/notifications.js";
 import { assertSameOrigin, limitOrResponse } from "../../../lib/server/security.js";
 import { bookingCreateSchema } from "../../../lib/server/validation/booking.js";
 import { zodError } from "../../../lib/server/validation/common.js";
@@ -82,5 +83,6 @@ export async function POST(request) {
   }
 
   await notifyAdmin(inserted, "created");
+  try { await notifyBookingEvent(inserted, "booking_created"); } catch (e) { console.warn("customer creation notification failed", e?.message || e); }
   return json({ ok: true, reference: inserted.reference, status: inserted.status, total: Number(inserted.total_amount), currency: inserted.currency }, 201);
 }

@@ -190,3 +190,10 @@ Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot$env:TELEGRAM_B
 ```
 
 > البوت لا ينشئ حجوزات منفصلة؛ كل تغيير حالة يمر عبر نفس مسار قاعدة البيانات/الأحداث/الإشعارات. واجهة الضيوف تظل الموقع/واتساب.
+
+### المرحلة 4: المدفوعات والإشعارات والتقارير
+
+- الإيصالات تُرفع من صفحة «إدارة الحجز» عبر `POST /api/bookings/[reference]/payment` (مرجع + بريد + ملف؛ الحد 6MB). الأدمن يراجعها من تفاصيل الحجز عبر `PATCH /api/admin/bookings/[reference]/payment`. الملفات في bucket خاص `booking-receipts` والروابط signed.
+- العميل يحصل على رمز QR مرتبط برقم الحجز عبر `GET /api/bookings/[reference]/qr?email=...`، وإشعارات تلقائية/يدوية عبر `booking_notifications` و`POST /api/admin/bookings/[reference]/notify`.
+- المتغيرات الاختيارية: `RESEND_API_KEY`, `EMAIL_FROM`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `AUTO_NOTIFY_CHANNELS`, `NEXT_PUBLIC_SITE_URL`. لو مفيش provider، الإشعار يتسجل كـ `skipped` مع رابط بديل (mailto / wa.me) بدل ما يفشل الطلب.
+- تبويب «Reports» في `/admin` يعرض الإجماليات، المتحصل والمتبقي (`outstanding`)، الحجوزات القادمة وأكثر الغرف، وموجز المدفوعات. لوحة الأدمن تدعم تبديل العربية/الإنجليزية مع RTL كامل، ويُحفظ الاختيار في `localStorage`.

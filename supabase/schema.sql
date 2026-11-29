@@ -25,6 +25,14 @@ create table if not exists public.bookings (
   status text not null default 'pending'
     check (status in ('pending', 'confirmed', 'cancelled', 'rejected')),
   admin_note text not null default '',
+  payment_status text not null default 'unpaid'
+    check (payment_status in ('unpaid', 'deposit_pending', 'deposit_paid', 'paid', 'refunded', 'failed')),
+  payment_method text not null default '',
+  deposit_amount numeric(10, 2) not null default 0,
+  paid_amount numeric(10, 2) not null default 0,
+  payment_currency text not null default 'USD',
+  payment_reference text not null default '',
+  receipt_url text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -282,3 +290,58 @@ values
   ('trips/fayoum-full-day-experience', 110.0, 110)
 on conflict (slug) do update set price = excluded.price, sort_order = excluded.sort_order;
 
+
+-- ---------------------------------------------------------------------------
+-- Phase 4: payments, receipts, notifications, operations.
+-- ---------------------------------------------------------------------------
+
+alter table public.bookings add column if not exists payment_status text not null default 'unpaid';
+alter table public.bookings add column if not exists payment_method text not null default '';
+alter table public.bookings add column if not exists deposit_amount numeric(10, 2) not null default 0;
+alter table public.bookings add column if not exists paid_amount numeric(10, 2) not null default 0;
+alter table public.bookings add column if not exists payment_currency text not null default 'USD';
+alter table public.bookings add column if not exists payment_reference text not null default '';
+alter table public.bookings add column if not exists receipt_url text not null default '';
+
+do $$ begin
+  alter table public.bookings add constraint bookings_payment_status_check
+    check (payment_status in ('unpaid','deposit_pending','deposit_paid','paid','refunded','failed'));
+exception when duplicate_object then null; end $$;
+
+create table if not exists public.booking_payments (
+  id uuid primary key default gen_random_uuid(),
+  reference text not null references public.bookings(reference) on delete cascade,
+  kind text not null default 'deposit' check (kind in ('deposit','full','refund','adjustment')),
+  status text not null default 'pending' check (status in ('pending','submitted','approved','rejected','paid','refunded','failed')),
+  amount numeric(10, 2) not null default 0,
+  currency text not null default 'USD',
+  method text not null default '',
+  receipt_url text not null default '',
+  note text not null default '',
+  actor_email text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists booking_payments_ref_idx on public.booking_payments (reference, created_at desc);
+drop trigger if exists zawelo_booking_payments_updated_at on public.booking_payments;
+create trigger zawelo_booking_payments_updated_at before update on public.booking_payments for each row execute function public.zawelo_set_updated_at();
+alter table public.booking_payments enable row level security;
+
+create table if not exists public.booking_notifications (
+  id uuid primary key default gen_random_uuid(),
+  reference text not null references public.bookings(reference) on delete cascade,
+  channel text not null check (channel in ('email','whatsapp','telegram','qr','system')),
+  status text not null default 'queued' check (status in ('queued','sent','failed','skipped')),
+  recipient text not null default '',
+  subject text not null default '',
+  payload jsonb not null default '{}'::jsonb,
+  error text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists booking_notifications_ref_idx on public.booking_notifications (reference, created_at desc);
+alter table public.booking_notifications enable row level security;
+
+insert into storage.buckets (id, name, public)
+values ('booking-receipts', 'booking-receipts', false)
+on conflict (id) do nothing;

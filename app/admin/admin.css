@@ -174,3 +174,27 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: rgba(19
 .ad-avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; background: #e7e2da; border: 1px solid var(--ad-line); }
 @media (max-width: 900px) { .ad-grid-form { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .ad-grid-form { grid-template-columns: 1fr; } .ad-avatar-row { flex-direction: column; align-items: flex-start; } }
+
+/* Phase 4: payments, customer notifications, reports and RTL admin. */
+.ad-h3 { margin: 0 0 10px; font-size: 14px; }
+.ad-payment { margin-block-start: 18px; padding-block-start: 16px; border-block-start: 1px dashed var(--ad-line); }
+.ad-payment-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+.ad-payment-col { display: grid; align-content: start; gap: 8px; padding: 14px; border: 1px solid var(--ad-line); border-radius: 12px; background: var(--ad-surface-alt); }
+.ad-payment-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; padding-block: 9px; border-block-end: 1px solid var(--ad-line); font-size: 13px; }
+.ad-payment-row:last-of-type { border-block-end: 0; }
+.ad-payment-name { display: grid; gap: 2px; min-width: 0; }
+.ad-payment-name small { color: var(--ad-muted); font-size: 12px; }
+.ad-payment-review, .ad-notify { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 10px; }
+.ad-payment-review select { min-width: 150px; }
+.ad-payment-review input, .ad-notify input { min-width: 140px; flex: 1 1 140px; }
+.ad-actions { flex-wrap: wrap; }
+.is-ok { color: var(--ad-ok); }
+html[dir="rtl"] .ad-shell { grid-template-columns: minmax(0, 1fr) 260px; }
+html[dir="rtl"] .ad-sidebar { grid-column: 2; grid-row: 1; }
+html[dir="rtl"] .ad-main { grid-column: 1; grid-row: 1; }
+html[dir="rtl"] .ad-nav-item { text-align: right; }
+html[dir="rtl"] .ad-table th, html[dir="rtl"] .ad-table td { text-align: right; }
+html[dir="rtl"] .ad-booking-right { text-align: right; justify-items: end; }
+@media (max-width: 900px) {
+  html[dir="rtl"] .ad-shell { grid-template-columns: minmax(0, 1fr) 220px; }
+}

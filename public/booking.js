@@ -19,6 +19,25 @@
   const fullRoom = (value) => value ? (value.startsWith("rooms/") ? value : "rooms/" + value) : "";
   const fullTrip = (value) => value ? (value.startsWith("trips/") ? value : "trips/" + value) : "";
   const statusLabel = (status) => L[status] || status;
+  const PAY_LABELS = {
+    en: {
+      payment: "Payment", unpaid: "Unpaid", deposit_pending: "Receipt submitted", deposit_paid: "Deposit paid",
+      paid: "Paid", refunded: "Refunded", failed: "Failed", deposit: "Deposit", paidAmount: "Paid amount",
+      method: "Payment method", paymentReference: "Payment reference", receipt: "Receipt file", submitReceipt: "Submit receipt",
+      viewReceipt: "View receipt", qrTicket: "Booking QR", noReceipts: "No receipts uploaded yet.", bankTransfer: "Bank transfer",
+      cash: "Cash", card: "Card", other: "Other", uploaded: "Receipt submitted for review.", uploadFailed: "Could not submit the receipt.",
+      referenceLabel: "Reference", showQr: "Show QR", hideQr: "Hide QR",
+    },
+    ar: {
+      payment: "الدفع", unpaid: "غير مدفوع", deposit_pending: "تم إرسال الإيصال", deposit_paid: "العربون مدفوع",
+      paid: "مدفوع", refunded: "مسترد", failed: "فاشل", deposit: "العربون", paidAmount: "المبلغ المدفوع",
+      method: "طريقة الدفع", paymentReference: "مرجع الدفع", receipt: "ملف الإيصال", submitReceipt: "إرسال الإيصال",
+      viewReceipt: "عرض الإيصال", qrTicket: "رمز حجز QR", noReceipts: "لم يتم رفع إيصالات بعد.", bankTransfer: "تحويل بنكي",
+      cash: "نقدًا", card: "بطاقة", other: "أخرى", uploaded: "تم إرسال الإيصال للمراجعة.", uploadFailed: "تعذّر إرسال الإيصال.",
+      referenceLabel: "المرجع", showQr: "عرض QR", hideQr: "إخفاء QR",
+    },
+  };
+  const payLabel = (key) => (PAY_LABELS[lang === "ar" ? "ar" : "en"] || PAY_LABELS.en)[key] || PAY_LABELS.en[key] || key;
   const addDays = (value, days) => {
     const date = new Date(value + "T00:00:00Z");
     if (Number.isNaN(date.getTime())) return "";
@@ -567,6 +586,160 @@
       return parts.join(" · ");
     };
 
+    const loadReceipts = async (reference, email, host) => {
+      host.textContent = L.loading || payLabel("noReceipts");
+      try {
+        const response = await fetch(`/api/bookings/${encodeURIComponent(reference)}/payment?email=${encodeURIComponent(email)}`, { cache: "no-store" });
+        const payload = await response.json().catch(() => ({}));
+        host.textContent = "";
+        if (!response.ok) { host.textContent = payLabel("uploadFailed"); return; }
+        const payments = Array.isArray(payload.payments) ? payload.payments : [];
+        if (!payments.length) { host.textContent = payLabel("noReceipts"); return; }
+        payments.forEach((payment) => {
+          const line = document.createElement("div");
+          line.className = "zwb-receipt-row";
+          const info = document.createElement("span");
+          info.textContent = `${money(payment.amount)} · ${payLabel(payment.status) || payment.status}${payment.method ? ` · ${payment.method}` : ""}`;
+          line.appendChild(info);
+          if (payment.receiptUrl) {
+            const link = document.createElement("a");
+            link.className = "btn btn-quiet";
+            link.href = payment.receiptUrl;
+            link.target = "_blank";
+            link.rel = "noopener";
+            link.textContent = payLabel("viewReceipt");
+            line.appendChild(link);
+          }
+          host.appendChild(line);
+        });
+      } catch {
+        host.textContent = payLabel("uploadFailed");
+      }
+    };
+
+    const paymentSection = (booking, email) => {
+      const wrap = document.createElement("div");
+      wrap.className = "zwb-payment";
+      const head = document.createElement("div");
+      head.className = "zwb-payment-head";
+      const title = document.createElement("strong");
+      title.textContent = payLabel("payment");
+      const state = document.createElement("span");
+      state.className = `zwb-status zwb-status-${booking.paymentStatus || "unpaid"}`;
+      state.textContent = payLabel(booking.paymentStatus || "unpaid") || booking.paymentStatus;
+      head.append(title, state);
+      wrap.appendChild(head);
+
+      const facts = document.createElement("div");
+      facts.className = "zwb-payment-facts";
+      [[payLabel("deposit"), money(booking.depositAmount)], [payLabel("paidAmount"), money(booking.paidAmount)]].forEach(([label, value]) => {
+        const row = document.createElement("div");
+        const span = document.createElement("span");
+        span.textContent = label;
+        const b = document.createElement("b");
+        b.textContent = value;
+        row.append(span, b);
+        facts.appendChild(row);
+      });
+      wrap.appendChild(facts);
+
+      const qrButton = document.createElement("button");
+      qrButton.type = "button";
+      qrButton.className = "btn btn-quiet";
+      qrButton.textContent = payLabel("showQr");
+      const qr = document.createElement("img");
+      qr.className = "zwb-qr-img";
+      qr.alt = payLabel("qrTicket");
+      qr.hidden = true;
+      qr.addEventListener("error", () => { qr.hidden = true; qrButton.textContent = payLabel("uploadFailed"); });
+      qrButton.addEventListener("click", () => {
+        if (qr.hidden) {
+          qr.src = `/api/bookings/${encodeURIComponent(booking.reference)}/qr?email=${encodeURIComponent(email)}`;
+          qr.hidden = false;
+          qrButton.textContent = payLabel("hideQr");
+        } else {
+          qr.hidden = true;
+          qrButton.textContent = payLabel("showQr");
+        }
+      });
+      wrap.append(qrButton, qr);
+
+      const receipts = document.createElement("div");
+      receipts.className = "zwb-receipt-list";
+      wrap.appendChild(receipts);
+      loadReceipts(booking.reference, email, receipts);
+
+      if (!["cancelled", "rejected"].includes(booking.status)) {
+        const form = document.createElement("form");
+        form.className = "zwb-receipt-form";
+        const method = document.createElement("select");
+        method.required = true;
+        [["bank transfer", payLabel("bankTransfer")], ["cash", payLabel("cash")], ["card", payLabel("card")], ["other", payLabel("other")]].forEach(([value, label]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          method.appendChild(option);
+        });
+        const amount = document.createElement("input");
+        amount.type = "number";
+        amount.min = "1";
+        amount.step = "0.01";
+        amount.required = true;
+        amount.value = String(Number(booking.depositAmount) > 0 ? booking.depositAmount : booking.total || 0);
+        amount.setAttribute("aria-label", payLabel("deposit"));
+        const paymentRef = document.createElement("input");
+        paymentRef.type = "text";
+        paymentRef.maxLength = 120;
+        paymentRef.placeholder = payLabel("paymentReference");
+        const file = document.createElement("input");
+        file.type = "file";
+        file.required = true;
+        file.accept = "image/jpeg,image/png,image/webp,application/pdf";
+        file.setAttribute("aria-label", payLabel("receipt"));
+        const submit = document.createElement("button");
+        submit.type = "submit";
+        submit.className = "btn btn-terra";
+        submit.textContent = payLabel("submitReceipt");
+        const note = document.createElement("span");
+        note.className = "zwb-payment-note";
+        form.append(method, amount, paymentRef, file, submit, note);
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          submit.disabled = true;
+          note.textContent = "";
+          try {
+            const data = new FormData();
+            data.set("reference", booking.reference);
+            data.set("email", email);
+            data.set("method", method.value);
+            data.set("amount", amount.value);
+            data.set("paymentReference", paymentRef.value);
+            data.set("receipt", file.files?.[0]);
+            const response = await fetch(`/api/bookings/${encodeURIComponent(booking.reference)}/payment`, { method: "POST", body: data });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || payLabel("uploadFailed"));
+            if (result.booking) {
+              booking.paymentStatus = result.booking.paymentStatus;
+              booking.depositAmount = result.booking.depositAmount;
+              state.textContent = payLabel(booking.paymentStatus) || booking.paymentStatus;
+              facts.children[0].lastElementChild.textContent = money(booking.depositAmount);
+            }
+            note.textContent = payLabel("uploaded");
+            note.className = "zwb-payment-note is-ok";
+            file.value = "";
+            await loadReceipts(booking.reference, email, receipts);
+          } catch (error) {
+            note.textContent = error.message === "uploadFailed" ? payLabel("uploadFailed") : error.message;
+            note.className = "zwb-payment-note is-error";
+          } finally {
+            submit.disabled = false;
+          }
+        });
+        wrap.appendChild(form);
+      }
+      return wrap;
+    };
+
     const card = (booking, lookupEmail) => {
       const bookingEmail = lookupEmail || booking.guestEmail || booking.guest_email || "";
       const waNumber = String(contact.whatsapp || "201066094050").replace(/\D/g, "");
@@ -595,6 +768,7 @@
         [L.dates, dateText(booking)],
         [L.adults, guestsText(booking)],
         [L.total, money(booking.total)],
+        [payLabel("payment"), payLabel(booking.paymentStatus || "unpaid") || booking.paymentStatus],
       ];
       lines.forEach(([label, value]) => {
         const row = document.createElement("div");
@@ -644,6 +818,8 @@
         note.textContent = booking.adminNote;
         wrap.appendChild(note);
       }
+
+      wrap.appendChild(paymentSection(booking, bookingEmail));
 
       const actions = document.createElement("div");
       actions.className = "bf-actions zwb-actions";

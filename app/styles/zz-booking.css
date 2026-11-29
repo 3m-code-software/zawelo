@@ -167,6 +167,35 @@
 .zwb-manage-trip-info small { font-size: 12px; }
 .zwb-manage-trip-price { color: var(--terra, #c2502b); white-space: nowrap; }
 
+.zwb-payment {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line, rgba(32, 26, 48, .14));
+  border-radius: 14px;
+  background: var(--paper, #fff);
+}
+.zwb-payment-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+.zwb-payment-facts { display: grid; gap: 6px; font-size: 13px; }
+.zwb-payment-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+.zwb-payment-facts span { color: var(--mid, #6b6472); }
+.zwb-qr-img { width: 180px; max-width: 100%; padding: 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line, rgba(32, 26, 48, .14)); }
+.zwb-receipt-list { display: grid; gap: 8px; }
+.zwb-receipt-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; font-size: 13px; }
+.zwb-receipt-form { display: grid; gap: 9px; }
+.zwb-receipt-form input, .zwb-receipt-form select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line, rgba(32, 26, 48, .18));
+  border-radius: 10px;
+  background: var(--paper, #fff);
+  color: inherit;
+  font: inherit;
+}
+.zwb-payment-note { min-height: 1em; font-size: 12px; color: var(--mid, #6b6472); }
+.zwb-payment-note.is-ok { color: #2f7d5b; }
+.zwb-payment-note.is-error { color: #b23a22; }
+
 @media (max-width: 620px) {
   .zwb-grid { grid-template-columns: 1fr; }
   .zwb-phone { grid-template-columns: 1fr; }
