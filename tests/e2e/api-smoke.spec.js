@@ -36,4 +36,18 @@ test("customer auth endpoints validate input", async ({ request }) => {
   expect([400,429]).toContain(signup.status());
   const login = await request.post("/api/auth/login", { data: { email: "bad", password: "" } });
   expect([400,429]).toContain(login.status());
+  const forgot = await request.post("/api/auth/forgot-password", { data: { email: "bad" } });
+  expect([400,429]).toContain(forgot.status());
+});
+
+test("customer protected endpoints require auth", async ({ request }) => {
+  for (const [method, path] of [["GET","/api/auth/me"],["GET","/api/auth/bookings"],["PATCH","/api/auth/profile"],["GET","/api/auth/profile/passport"]]) {
+    const r = await request.fetch(path, { method, data: method==="PATCH"?{}:undefined });
+    expect([401,403,429]).toContain(r.status());
+  }
+});
+
+test("admin mutation endpoints require auth/origin-safe behavior", async ({ request }) => {
+  const r = await request.patch("/api/admin/bookings/ZW-NOTREAL", { data: { status: "confirmed" } });
+  expect([401,403,404,429]).toContain(r.status());
 });
