@@ -198,3 +198,74 @@ insert into storage.buckets (id, name, public)
 values ('customer-passports', 'customer-passports', false)
 on conflict (id) do nothing;
 
+-- ---------------------------------------------------------------------------
+-- Catalog (Phase 2B foundation): DB-backed rooms/trips pricing with fallback.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.catalog_rooms (
+  slug text primary key,
+  active boolean not null default true,
+  price numeric(10, 2) not null default 0,
+  currency text not null default 'USD',
+  sort_order integer not null default 0,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.catalog_trips (
+  slug text primary key,
+  active boolean not null default true,
+  price numeric(10, 2) not null default 0,
+  currency text not null default 'USD',
+  sort_order integer not null default 0,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists zawelo_catalog_rooms_updated_at on public.catalog_rooms;
+create trigger zawelo_catalog_rooms_updated_at
+  before update on public.catalog_rooms
+  for each row execute function public.zawelo_set_updated_at();
+
+drop trigger if exists zawelo_catalog_trips_updated_at on public.catalog_trips;
+create trigger zawelo_catalog_trips_updated_at
+  before update on public.catalog_trips
+  for each row execute function public.zawelo_set_updated_at();
+
+alter table public.catalog_rooms enable row level security;
+alter table public.catalog_trips enable row level security;
+-- No anon policies; reads/writes through service role server routes.
+
+insert into public.catalog_rooms (slug, price, sort_order)
+values
+  ('rooms/tutankhamun', 36.0, 10),
+  ('rooms/hatshepsut', 35.0, 20),
+  ('rooms/khufu', 40.0, 30),
+  ('rooms/nefertari', 32.0, 40),
+  ('rooms/kandaka', 28.0, 50),
+  ('rooms/kashta', 32.0, 60),
+  ('rooms/nefertiti', 40.0, 70),
+  ('rooms/taharqa', 32.0, 80),
+  ('rooms/alara', 32.0, 90),
+  ('rooms/family-a', 32.0, 100),
+  ('rooms/family-b', 32.0, 110),
+  ('rooms/family-suite', 60.0, 120)
+on conflict (slug) do update set price = excluded.price, sort_order = excluded.sort_order;
+
+insert into public.catalog_trips (slug, price, sort_order)
+values
+  ('trips/giza-pyramids', 50.0, 10),
+  ('trips/grand-egyptian-museum', 55.0, 20),
+  ('trips/sunset-camel-ride', 35.0, 30),
+  ('trips/saqqara-memphis-dahshur', 55.0, 40),
+  ('trips/nile-dinner-cruise', 80.0, 50),
+  ('trips/sound-and-light-show', 30.0, 60),
+  ('trips/old-cairo-khan-el-khalili', 50.0, 70),
+  ('trips/airport-transfer', 25.0, 80),
+  ('trips/port-said-day-trip', 130.0, 90),
+  ('trips/alexandria-day-trip', 110.0, 100),
+  ('trips/fayoum-full-day-experience', 110.0, 110)
+on conflict (slug) do update set price = excluded.price, sort_order = excluded.sort_order;
+

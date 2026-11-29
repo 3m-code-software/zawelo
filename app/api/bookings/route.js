@@ -7,6 +7,7 @@ import { assertSameOrigin, limitOrResponse } from "../../../lib/server/security.
 import { bookingCreateSchema } from "../../../lib/server/validation/booking.js";
 import { zodError } from "../../../lib/server/validation/common.js";
 import { getCustomerSession } from "../../../lib/server/customer-auth.js";
+import { getCatalogPricing } from "../../../lib/server/catalog.js";
 
 export const runtime = "nodejs";
 
@@ -25,7 +26,8 @@ export async function POST(request) {
   const parsed = bookingCreateSchema.safeParse(payload);
   if (!parsed.success) return json(zodError(parsed.error), 400);
 
-  const prepared = prepareBooking(parsed.data);
+  const pricing = await getCatalogPricing();
+  const prepared = prepareBooking(parsed.data, pricing);
   if (prepared.error) return json({ error: prepared.error }, 400);
   const { trips: bookingTrips, ...booking } = prepared.value;
   const customer = await getCustomerSession().catch(() => null);
