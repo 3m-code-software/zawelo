@@ -20,6 +20,7 @@ export default async function AdminPage() {
             </div>
             <nav className="ad-nav" aria-label="Dashboard">
               <button type="button" className="ad-nav-item is-active" data-ad-tab="bookings">Bookings</button>
+              <button type="button" className="ad-nav-item" data-ad-tab="catalog">Catalog</button>
               <button type="button" className="ad-nav-item" data-ad-tab="team">Team &amp; Roles</button>
               <button type="button" className="ad-nav-item" data-ad-tab="audit">Audit Log</button>
               <button type="button" className="ad-nav-item" data-ad-tab="profile">My Profile</button>
@@ -76,6 +77,21 @@ export default async function AdminPage() {
                   <div className="ad-loading">Loading bookings…</div>
                 </div>
               </section>
+            </div>
+
+            <div className="ad-view" data-ad-view="catalog" hidden>
+              <header className="ad-head">
+                <div>
+                  <span className="ad-eyebrow">Catalog</span>
+                  <h1>Rooms &amp; Trips Pricing</h1>
+                  <p>Manage DB-backed prices and active status. Booking validation uses these values.</p>
+                </div>
+                <div className="ad-head-actions">
+                  <button type="button" id="ad-catalog-refresh" className="ad-btn ad-btn-quiet">Refresh</button>
+                </div>
+              </header>
+              <section className="ad-card ad-pad"><h2 className="ad-h2">Rooms</h2><div id="ad-catalog-rooms" className="ad-table-wrap"></div></section>
+              <section className="ad-card ad-pad"><h2 className="ad-h2">Trips</h2><div id="ad-catalog-trips" className="ad-table-wrap"></div></section>
             </div>
 
             <div className="ad-view" data-ad-view="team" hidden>

@@ -61,7 +61,7 @@
   const views = Array.from(document.querySelectorAll("[data-ad-view]"));
   tabs.forEach((t) => {
     const name = t.dataset.adTab;
-    if ((name === "audit" || name === "team") && !can("admin")) t.hidden = true;
+    if ((name === "audit" || name === "team" || name === "catalog") && !can("admin")) t.hidden = true;
   });
   const stats = {
     total: document.getElementById("ad-stat-total"),
@@ -363,11 +363,12 @@
 
   // Tabs
   const showTab = async (name) => {
-    if ((name === "audit" || name === "team") && !can("admin")) name = "bookings";
+    if ((name === "audit" || name === "team" || name === "catalog") && !can("admin")) name = "bookings";
     tabs.forEach(t => t.classList.toggle("is-active", t.dataset.adTab === name));
     views.forEach(v => v.hidden = v.dataset.adView !== name);
     if (name === "audit") await loadAudit();
     if (name === "team") await loadTeam();
+    if (name === "catalog") await loadCatalog();
     if (name === "profile") await loadProfile();
   };
   tabs.forEach(t => t.addEventListener("click", () => showTab(t.dataset.adTab)));
@@ -431,6 +432,41 @@
   const inviteForm = document.getElementById("ad-invite-form");
   const inviteMsg = document.getElementById("ad-invite-msg");
   const inviteResult = document.getElementById("ad-invite-result");
+  async function loadCatalog() {
+    const roomsEl = document.getElementById("ad-catalog-rooms");
+    const tripsEl = document.getElementById("ad-catalog-trips");
+    if (!roomsEl || !tripsEl) return;
+    roomsEl.textContent = "Loading..."; tripsEl.textContent = "Loading...";
+    const r = await fetch("/api/admin/catalog", { cache: "no-store" });
+    const p = await r.json().catch(()=>({}));
+    if (!r.ok) { roomsEl.textContent = p.error || "Failed"; tripsEl.textContent = p.error || "Failed"; return; }
+    const render = (items, kind, host) => {
+      host.textContent = "";
+      const t = el("table","ad-table");
+      t.innerHTML = "<thead><tr><th>Slug</th><th>Price</th><th>Sort</th><th>Active</th><th>Action</th></tr></thead>";
+      const tb = document.createElement("tbody");
+      (items||[]).forEach(item => {
+        const tr = document.createElement("tr");
+        const price = document.createElement("input"); price.type="number"; price.step="0.01"; price.min="0"; price.value = String(item.price ?? 0); price.className="ad-input-inline";
+        const sort = document.createElement("input"); sort.type="number"; sort.step="1"; sort.min="0"; sort.value = String(item.sort_order ?? 0); sort.className="ad-input-inline";
+        const active = document.createElement("input"); active.type="checkbox"; active.checked = !!item.active;
+        const save = document.createElement("button"); save.className="ad-btn ad-btn-quiet"; save.type="button"; save.textContent="Save";
+        save.addEventListener("click", async ()=>{
+          save.disabled=true;
+          const rr = await fetch("/api/admin/catalog", { method:"PATCH", headers:{"content-type":"application/json"}, body: JSON.stringify({ slug:item.slug, kind, price:Number(price.value), sortOrder:Number(sort.value), active:active.checked }) });
+          save.disabled=false;
+          if(!rr.ok){ const e=await rr.json().catch(()=>({})); alert(e.error||"Save failed"); } else { save.textContent="Saved"; setTimeout(()=>save.textContent="Save",1200); }
+        });
+        [item.slug, price, sort, active, save].forEach(c=>{ const td=document.createElement("td"); if(c instanceof Node) td.appendChild(c); else td.textContent=String(c); tr.appendChild(td); });
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb); host.appendChild(t);
+    };
+    render(p.rooms, "room", roomsEl);
+    render(p.trips, "trip", tripsEl);
+  }
+  document.getElementById("ad-catalog-refresh")?.addEventListener("click", loadCatalog);
+
   async function loadTeam() {
     if (!teamList) return;
     teamList.textContent = "Loading...";
