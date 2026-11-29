@@ -103,8 +103,11 @@ export default function AccountClient({ lang }) {
           </div>
           <div style={{flex:"1 1 260px"}}>
             <div style={{fontWeight:600,marginBottom:6}}>{tr("passport")}</div>
-            <div style={{fontSize:13,color:"#64748b",marginBottom:8}}>{me.passportImageUrl ? me.passportImageUrl : "-"}</div>
-            <input type="file" accept="image/*,application/pdf" onChange={e=>uploadFile("passport", e.target.files?.[0])} />
+            <div style={{fontSize:13,color:"#64748b",marginBottom:8}}>{me.passportImageUrl ? "Uploaded" : "-"}</div>
+            <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+              <input type="file" accept="image/*,application/pdf" onChange={e=>uploadFile("passport", e.target.files?.[0])} />
+              {me.passportImageUrl ? <button type="button" style={{...btn,background:"#334155",padding:"8px 10px"}} onClick={async()=>{const r=await fetch('/api/auth/profile/passport',{cache:'no-store'});const d=await r.json().catch(()=>({})); if(r.ok&&d.signedUrl) window.open(d.signedUrl,'_blank','noopener'); else setMsg(d.error||'download_failed');}}>View</button> : null}
+            </div>
           </div>
         </div>
         <form onSubmit={saveProfile}>

@@ -27,12 +27,26 @@ export async function POST(request) {
   const { error: uploadError } = await db.storage.from("customer-passports").upload(path, bytes, { upsert: true, contentType: file.type });
   if (uploadError) return Response.json({ error: "upload_failed", detail: uploadError.message }, { status: 500 });
 
-  const { data: signed, error: signErr } = await db.storage.from("customer-passports").createSignedUrl(path, 60 * 60);
-  const passportImageUrl = path; // store path, not public URL
-
+  const passportImageUrl = path; // store private path
   const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: "unauthorised" }, { status: 401 });
   const profile = await ensureCustomerProfile(user, { passportImageUrl, email: customer.email });
+  const { data: signed } = await db.storage.from("customer-passports").createSignedUrl(path, 60 * 10);
   return Response.json({ ok: true, customer: profileToCustomer(user, profile), passportPath: path, signedUrl: signed?.signedUrl || null });
+}
+
+export async function GET(request) {
+  const limited = await limitOrResponse(request, "auth-passport-get", { limit: 20, windowMs: 60_000 });
+  if (limited) return limited;
+  const { customer, error } = await requireCustomer();
+  if (error) return error;
+  const path = String(customer.passportImageUrl || "");
+  if (!path) return Response.json({ error: "not_found" }, { status: 404 });
+  // only allow access to own path
+  if (!path.startsWith(`${customer.userId}/`)) return Response.json({ error: "forbidden" }, { status: 403 });
+  const db = getServiceSupabase();
+  const { data, error: signErr } = await db.storage.from("customer-passports").createSignedUrl(path, 60 * 10);
+  if (signErr || !data?.signedUrl) return Response.json({ error: "sign_failed" }, { status: 500 });
+  return Response.json({ ok: true, signedUrl: data.signedUrl, passportPath: path });
 }
