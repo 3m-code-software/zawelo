@@ -443,21 +443,24 @@
     const render = (items, kind, host) => {
       host.textContent = "";
       const t = el("table","ad-table");
-      t.innerHTML = "<thead><tr><th>Slug</th><th>Price</th><th>Sort</th><th>Active</th><th>Action</th></tr></thead>";
+      t.innerHTML = "<thead><tr><th>Slug</th><th>Price</th><th>Sort</th><th>Inv</th><th>Blocked dates</th><th>Active</th><th>Action</th></tr></thead>";
       const tb = document.createElement("tbody");
       (items||[]).forEach(item => {
         const tr = document.createElement("tr");
         const price = document.createElement("input"); price.type="number"; price.step="0.01"; price.min="0"; price.value = String(item.price ?? 0); price.className="ad-input-inline";
-        const sort = document.createElement("input"); sort.type="number"; sort.step="1"; sort.min="0"; sort.value = String(item.sort_order ?? 0); sort.className="ad-input-inline";
+        const sort = document.createElement("input"); sort.type="number"; sort.step="1"; sort.min="0"; sort.value = String(item.sort_order ?? item.sortOrder ?? 0); sort.className="ad-input-inline";
+        const inv = document.createElement("input"); inv.type="number"; inv.step="1"; inv.min="0"; inv.max="1"; inv.value = String(item.inventory ?? 1); inv.className="ad-input-inline";
+        const blocked = document.createElement("input"); blocked.type="text"; blocked.placeholder="2026-12-01,2026-12-02"; blocked.value = Array.isArray(item.blocked_dates||item.blockedDates) ? (item.blocked_dates||item.blockedDates).join(",") : ""; blocked.className="ad-input-inline";
         const active = document.createElement("input"); active.type="checkbox"; active.checked = !!item.active;
         const save = document.createElement("button"); save.className="ad-btn ad-btn-quiet"; save.type="button"; save.textContent="Save";
         save.addEventListener("click", async ()=>{
           save.disabled=true;
-          const rr = await fetch("/api/admin/catalog", { method:"PATCH", headers:{"content-type":"application/json"}, body: JSON.stringify({ slug:item.slug, kind, price:Number(price.value), sortOrder:Number(sort.value), active:active.checked }) });
+          const blockedDates = blocked.value.split(",").map(x=>x.trim()).filter(Boolean);
+          const rr = await fetch("/api/admin/catalog", { method:"PATCH", headers:{"content-type":"application/json"}, body: JSON.stringify({ slug:item.slug, kind, price:Number(price.value), sortOrder:Number(sort.value), inventory:Number(inv.value), blockedDates, active:active.checked }) });
           save.disabled=false;
           if(!rr.ok){ const e=await rr.json().catch(()=>({})); alert(e.error||"Save failed"); } else { save.textContent="Saved"; setTimeout(()=>save.textContent="Save",1200); }
         });
-        [item.slug, price, sort, active, save].forEach(c=>{ const td=document.createElement("td"); if(c instanceof Node) td.appendChild(c); else td.textContent=String(c); tr.appendChild(td); });
+        [item.slug, price, sort, inv, blocked, active, save].forEach(c=>{ const td=document.createElement("td"); if(c instanceof Node) td.appendChild(c); else td.textContent=String(c); tr.appendChild(td); });
         tb.appendChild(tr);
       });
       t.appendChild(tb); host.appendChild(t);
@@ -466,6 +469,20 @@
     render(p.trips, "trip", tripsEl);
   }
   document.getElementById("ad-catalog-refresh")?.addEventListener("click", loadCatalog);
+  const importBtn = document.getElementById("ad-catalog-import");
+  const importFile = document.getElementById("ad-catalog-import-file");
+  importBtn?.addEventListener("click", () => importFile?.click());
+  importFile?.addEventListener("change", async () => {
+    const file = importFile.files?.[0]; if (!file) return;
+    try {
+      const body = JSON.parse(await file.text());
+      const r = await fetch("/api/admin/catalog/import", { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(body) });
+      const p = await r.json().catch(()=>({}));
+      alert(r.ok ? `Imported ${p.imported||0}` : (p.error||"Import failed"));
+      if (r.ok) await loadCatalog();
+    } catch { alert("Invalid JSON"); }
+    importFile.value = "";
+  });
 
   async function loadTeam() {
     if (!teamList) return;

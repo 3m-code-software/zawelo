@@ -414,12 +414,14 @@
     const roomSlug = location.pathname.match(/\/rooms\/([^/]+)/)?.[1] || "";
     if (roomSlug) {
       fetch("/api/availability?room=" + encodeURIComponent(roomSlug))
-        .then((response) => (response.ok ? response.json() : { ranges: [] }))
+        .then((response) => (response.ok ? response.json() : { ranges: [], blockedDates: [], inventory: 1 }))
         .then((data) => {
           bookedRanges = Array.isArray(data.ranges) ? data.ranges : [];
+          blockedDates = new Set(Array.isArray(data.blockedDates) ? data.blockedDates : []);
+          roomInventory = Number.isFinite(Number(data.inventory)) ? Number(data.inventory) : 1;
           render();
         })
-        .catch(() => { /* keep the calendar usable if the API is unavailable */ });
+        .catch(() => { bookedRanges = []; blockedDates = new Set(); roomInventory = 1; render(); });
     }
     [inDate, outDate].forEach((input) => input?.addEventListener("change", () => {
       start = inDate?.value || "";

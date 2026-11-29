@@ -87,6 +87,9 @@ export default async function AdminPage() {
                   <p>Manage DB-backed prices and active status. Booking validation uses these values.</p>
                 </div>
                 <div className="ad-head-actions">
+                  <a href="/api/admin/catalog/export" className="ad-btn ad-btn-quiet" target="_blank" rel="noopener">Export JSON</a>
+                  <button type="button" id="ad-catalog-import" className="ad-btn ad-btn-quiet">Import JSON</button>
+                  <input type="file" id="ad-catalog-import-file" accept="application/json" hidden />
                   <button type="button" id="ad-catalog-refresh" className="ad-btn ad-btn-quiet">Refresh</button>
                 </div>
               </header>

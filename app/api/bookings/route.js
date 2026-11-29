@@ -7,7 +7,7 @@ import { assertSameOrigin, limitOrResponse } from "../../../lib/server/security.
 import { bookingCreateSchema } from "../../../lib/server/validation/booking.js";
 import { zodError } from "../../../lib/server/validation/common.js";
 import { getCustomerSession } from "../../../lib/server/customer-auth.js";
-import { getCatalogPricing } from "../../../lib/server/catalog.js";
+import { getCatalogItem, getCatalogPricing } from "../../../lib/server/catalog.js";
 
 export const runtime = "nodejs";
 
@@ -35,6 +35,18 @@ export async function POST(request) {
   const db = adminDb();
 
   if (booking.kind === "room") {
+    const catalogItem = await getCatalogItem("room", booking.slug).catch(() => null);
+    const inventory = Number(catalogItem?.inventory ?? 1);
+    const blockedDates = Array.isArray(catalogItem?.blockedDates) ? catalogItem.blockedDates : [];
+    if (inventory <= 0) return json({ error: "dates_unavailable" }, 409);
+    if (blockedDates.length) {
+      const start = new Date(booking.check_in + "T00:00:00Z");
+      const end = new Date(booking.check_out + "T00:00:00Z");
+      for (let d = new Date(start); d < end; d.setUTCDate(d.getUTCDate() + 1)) {
+        const iso = d.toISOString().slice(0, 10);
+        if (blockedDates.includes(iso)) return json({ error: "dates_unavailable" }, 409);
+      }
+    }
     const { data: clash, error: clashError } = await db
       .from("bookings")
       .select("reference")

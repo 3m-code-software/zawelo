@@ -208,6 +208,9 @@ create table if not exists public.catalog_rooms (
   price numeric(10, 2) not null default 0,
   currency text not null default 'USD',
   sort_order integer not null default 0,
+  inventory integer not null default 1,
+  blocked_dates jsonb not null default '[]'::jsonb,
+  content jsonb not null default '{}'::jsonb,
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -219,6 +222,9 @@ create table if not exists public.catalog_trips (
   price numeric(10, 2) not null default 0,
   currency text not null default 'USD',
   sort_order integer not null default 0,
+  inventory integer not null default 99,
+  blocked_dates jsonb not null default '[]'::jsonb,
+  content jsonb not null default '{}'::jsonb,
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -233,6 +239,13 @@ drop trigger if exists zawelo_catalog_trips_updated_at on public.catalog_trips;
 create trigger zawelo_catalog_trips_updated_at
   before update on public.catalog_trips
   for each row execute function public.zawelo_set_updated_at();
+
+alter table public.catalog_rooms add column if not exists inventory integer not null default 1;
+alter table public.catalog_rooms add column if not exists blocked_dates jsonb not null default '[]'::jsonb;
+alter table public.catalog_rooms add column if not exists content jsonb not null default '{}'::jsonb;
+alter table public.catalog_trips add column if not exists inventory integer not null default 99;
+alter table public.catalog_trips add column if not exists blocked_dates jsonb not null default '[]'::jsonb;
+alter table public.catalog_trips add column if not exists content jsonb not null default '{}'::jsonb;
 
 alter table public.catalog_rooms enable row level security;
 alter table public.catalog_trips enable row level security;
