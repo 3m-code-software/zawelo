@@ -14,6 +14,8 @@ export default function AccountClient({ lang }) {
   const [mode,setMode]=useState("login");
   const [msg,setMsg]=useState("");
   const [bookings,setBookings]=useState([]);
+  const [claim,setClaim]=useState({reference:"",email:""});
+  const [claimMsg,setClaimMsg]=useState("");
   const [form,setForm]=useState({email:"",password:"",fullName:"",phone:"",country:"",dateOfBirth:"",details:""});
 
   async function load(){
@@ -122,6 +124,15 @@ export default function AccountClient({ lang }) {
       </div>
       <div style={card}>
         <h2 style={{fontSize:22,marginBottom:12}}>{tr("myBookings")}</h2>
+        <form onSubmit={async(e)=>{e.preventDefault(); setClaimMsg(""); const r=await fetch('/api/auth/bookings/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(claim)}); const d=await r.json().catch(()=>({})); if(!r.ok){setClaimMsg(d.error||'error'); return;} setClaimMsg('Linked'); setClaim({reference:'',email:''}); await load();}} style={{display:'grid',gap:8,marginBottom:14}}>
+          <div style={{fontWeight:600}}>Link existing booking</div>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+            <input style={{...input,margin:0,flex:'1 1 180px'}} placeholder="ZW-XXXXXX" value={claim.reference} onChange={e=>setClaim({...claim,reference:e.target.value})} />
+            <input style={{...input,margin:0,flex:'1 1 220px'}} placeholder={tr("email")} value={claim.email} onChange={e=>setClaim({...claim,email:e.target.value})} />
+            <button style={btn} type="submit">Link</button>
+          </div>
+          {claimMsg && <div style={{color:claimMsg==='Linked'?'#0f766e':'#b91c1c'}}>{claimMsg}</div>}
+        </form>
         {bookings.length===0 ? <p>{tr("noBookings")}</p> : <div style={{display:"grid",gap:10}}>
           {bookings.map(b=><div key={b.reference} style={{border:"1px solid #e2e8f0",borderRadius:12,padding:12}}>
             <strong>{b.reference}</strong> — {b.status}<div style={{color:"#475569"}}>{b.slug}</div>

@@ -51,3 +51,10 @@ test("admin mutation endpoints require auth/origin-safe behavior", async ({ requ
   const r = await request.patch("/api/admin/bookings/ZW-NOTREAL", { data: { status: "confirmed" } });
   expect([401,403,404,429]).toContain(r.status());
 });
+
+test("admin catalog endpoints require admin auth", async ({ request }) => {
+  const get = await request.get("/api/admin/catalog");
+  expect([401,403,429]).toContain(get.status());
+  const patch = await request.patch("/api/admin/catalog", { data: { slug: "rooms/tutankhamun", kind: "room", price: 1 } });
+  expect([401,403,429]).toContain(patch.status());
+});

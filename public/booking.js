@@ -691,11 +691,14 @@
       return wrap;
     };
 
+    let currentCustomer = null;
     const loadAccountBookings = async () => {
       try {
         const meRes = await fetch("/api/auth/me", { cache: "no-store" });
         const me = await meRes.json().catch(() => ({}));
-        if (!me?.customer) return;
+        currentCustomer = me?.customer || null;
+        if (currentCustomer?.email && inputs[1] && !inputs[1].value) inputs[1].value = currentCustomer.email;
+        if (!currentCustomer) return;
         const br = await fetch("/api/auth/bookings", { cache: "no-store" });
         const bd = await br.json().catch(() => ({}));
         const bookings = Array.isArray(bd.bookings) ? bd.bookings : [];
@@ -705,7 +708,7 @@
         title.className = "h4";
         title.textContent = (L.myBookings || "My bookings");
         accountBox.appendChild(title);
-        bookings.forEach((b) => accountBox.appendChild(card(b, b.guestEmail || me.customer.email || "")));
+        bookings.forEach((b) => accountBox.appendChild(card(b, b.guestEmail || currentCustomer.email || "")));
       } catch {}
     };
     loadAccountBookings();
@@ -726,7 +729,11 @@
           box.textContent = result.error === "not_found" ? L.notFound : L.error;
           return;
         }
+        if (currentCustomer) {
+          try { await fetch("/api/auth/bookings/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reference: result.booking.reference, email: lookupEmail }) }); } catch {}
+        }
         box.appendChild(card(result.booking, lookupEmail));
+        if (currentCustomer) loadAccountBookings();
       } catch {
         box.textContent = L.error;
       }
