@@ -530,6 +530,12 @@
       box.className = "zwb-manage";
       form.after(box);
     }
+    let accountBox = form.parentElement.querySelector(".zwb-account-bookings");
+    if (!accountBox) {
+      accountBox = document.createElement("div");
+      accountBox.className = "zwb-account-bookings";
+      form.before(accountBox);
+    }
 
     const rooms = catalogue.rooms[lang] || [];
     const trips = catalogue.trips[lang] || [];
@@ -561,7 +567,8 @@
       return parts.join(" · ");
     };
 
-    const card = (booking) => {
+    const card = (booking, lookupEmail) => {
+      const bookingEmail = lookupEmail || booking.guestEmail || booking.guest_email || "";
       const waNumber = String(contact.whatsapp || "201066094050").replace(/\D/g, "");
       const message = `${L.reference}: ${booking.reference}`;
       const wrap = document.createElement("div");
@@ -663,12 +670,12 @@
             const response = await fetch("/api/bookings/cancel", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ reference: booking.reference, email: inputs[1]?.value }),
+              body: JSON.stringify({ reference: booking.reference, email: bookingEmail || inputs[1]?.value }),
             });
             const result = await response.json();
             if (response.ok) {
               box.innerHTML = "";
-              box.appendChild(card(result.booking));
+              box.appendChild(card(result.booking, bookingEmail || inputs[1]?.value));
             } else {
               cancel.disabled = false;
               box.textContent = result.error === "contact_hotel" ? L.whatsapp : (statusLabel(result.error) || L.error);
@@ -684,14 +691,34 @@
       return wrap;
     };
 
+    const loadAccountBookings = async () => {
+      try {
+        const meRes = await fetch("/api/auth/me", { cache: "no-store" });
+        const me = await meRes.json().catch(() => ({}));
+        if (!me?.customer) return;
+        const br = await fetch("/api/auth/bookings", { cache: "no-store" });
+        const bd = await br.json().catch(() => ({}));
+        const bookings = Array.isArray(bd.bookings) ? bd.bookings : [];
+        accountBox.innerHTML = "";
+        if (!bookings.length) return;
+        const title = document.createElement("h3");
+        title.className = "h4";
+        title.textContent = (L.myBookings || "My bookings");
+        accountBox.appendChild(title);
+        bookings.forEach((b) => accountBox.appendChild(card(b, b.guestEmail || me.customer.email || "")));
+      } catch {}
+    };
+    loadAccountBookings();
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       box.textContent = L.loading;
+      const lookupEmail = inputs[1]?.value || "";
       try {
         const response = await fetch("/api/bookings/lookup", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ reference: inputs[0]?.value, email: inputs[1]?.value }),
+          body: JSON.stringify({ reference: inputs[0]?.value, email: lookupEmail }),
         });
         const result = await response.json();
         box.textContent = "";
@@ -699,7 +726,7 @@
           box.textContent = result.error === "not_found" ? L.notFound : L.error;
           return;
         }
-        box.appendChild(card(result.booking));
+        box.appendChild(card(result.booking, lookupEmail));
       } catch {
         box.textContent = L.error;
       }
