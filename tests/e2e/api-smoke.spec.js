@@ -25,7 +25,7 @@ test("admin login validates input", async ({ request }) => {
 });
 
 test("admin endpoints require auth", async ({ request }) => {
-  for (const path of ["/api/admin/me", "/api/admin/bookings", "/api/admin/audit", "/api/admin/team"]) {
+  for (const path of ["/api/admin/me", "/api/admin/bookings", "/api/admin/audit", "/api/admin/team", "/api/admin/catalog"]) {
     const r = await request.get(path);
     expect([401,403,429]).toContain(r.status());
   }
